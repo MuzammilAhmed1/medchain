@@ -35,6 +35,7 @@ public class DashboardController {
     private final AuditEventService auditEventService;
 
     @GetMapping
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
     public ResponseEntity<DashboardResponse> get(@AuthenticationPrincipal User currentUser) {
         if (currentUser != null && currentUser.getRole() != Role.ADMIN) {
             Organization org = currentUser.getOrganization();
@@ -95,8 +96,8 @@ public class DashboardController {
 
             List<ActivityItemResponse> recentActivity = auditEventService.getRecentActivity()
                     .stream()
-                    .filter(ae -> myBatches.stream().anyMatch(b -> b.getId().equals(ae.getBatch().getId()))
-                            || (ae.getOrganization() != null && org.getName().equalsIgnoreCase(ae.getOrganization())))
+                    .filter(ae -> (ae.getBatch() != null && myBatches.stream().anyMatch(b -> b.getId().equals(ae.getBatch().getId())))
+                            || (ae.getOrganization() != null && org != null && org.getName().equalsIgnoreCase(ae.getOrganization())))
                     .limit(8)
                     .map(ActivityItemResponse::from)
                     .toList();

@@ -40,7 +40,7 @@ async function request(path, { method = "GET", body, auth = true } = {}) {
 
   let response;
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 30000);
+  const timeoutId = setTimeout(() => controller.abort(), 75000);
   try {
     response = await fetch(`${BASE_URL}${path}`, {
       method,
@@ -50,7 +50,11 @@ async function request(path, { method = "GET", body, auth = true } = {}) {
     });
   } catch (err) {
     if (err?.name === "AbortError") {
-      throw new ApiError("Request timed out while waiting for the MedChain server.", 0, []);
+      throw new ApiError(
+        "Request timed out while waiting for the MedChain server. If the backend just restarted or woke up, please try again.",
+        0,
+        []
+      );
     }
     throw new ApiError(
       `Could not reach the MedChain server (${BASE_URL}). Please verify the backend is running.`,
