@@ -276,3 +276,54 @@ def test_expiry_rejects_negative_quantity_and_handles_zero_stock():
     assert zero_res.status_code == 200
     assert zero_res.json()["estimatedRemainingQuantity"] == 0
 
+
+def test_cold_chain_humidity_breach_detected():
+    now = datetime.now(timezone.utc)
+    payload = {
+        "batchId": "MC-2026-00050",
+        "minPermitted": 2.0,
+        "maxPermitted": 8.0,
+        "minHumidity": 30.0,
+        "maxHumidity": 65.0,
+        "readings": [
+            {"timestamp": (now - timedelta(minutes=10)).isoformat(), "temperature": 4.5, "humidity": 80.0},
+            {"timestamp": (now - timedelta(minutes=5)).isoformat(), "temperature": 4.6, "humidity": 84.0},
+        ]
+    }
+    res = client.post("/ai/cold-chain/analyze", json=payload)
+    assert res.status_code == 200
+    data = res.json()
+    assert data["excursionDetected"] is True
+    assert data["humidityExcursionDetected"] is True
+    assert data["spoilageRisk"] in ["MEDIUM", "HIGH"]
+
+
+def test_demand_optimization_recommendations_and_series():
+    now = datetime.now(timezone.utc)
+    payload = {
+        "medicineName": "Insulin Glargine",
+        "currentStock": 50,
+        "forecastDays": 90,
+        "expiringSoonUnits": 20,
+        "organizationName": "Apollo Dist",
+        "history": [
+            {"timestamp": (now - timedelta(days=14)).isoformat(), "quantity": 100},
+            {"timestamp": (now - timedelta(days=10)).isoformat(), "quantity": 120},
+            {"timestamp": (now - timedelta(days=6)).isoformat(), "quantity": 140},
+            {"timestamp": (now - timedelta(days=3)).isoformat(), "quantity": 160},
+            {"timestamp": (now - timedelta(days=1)).isoformat(), "quantity": 180},
+        ]
+    }
+    res = client.post("/ai/demand/predict", json=payload)
+    assert res.status_code == 200
+    data = res.json()
+    assert data["hasSufficientData"] is True
+    assert data["shortageRisk"] is True
+    assert data["reorderQuantity"] > 0
+    assert data["trendDirection"] in ["RISING", "STABLE", "DECLINING"]
+    assert len(data["recommendations"]) >= 2
+    assert len(data["series"]) >= 4
+    action_types = [r["actionType"] for r in data["recommendations"]]
+    assert "REORDER_MEDICINE" in action_types
+    assert "PRIORITIZE_EXPIRING" in action_types
+

@@ -5,6 +5,7 @@ import { PageHeader, Card, CardHeader, Input, Button, Alert } from "../../compon
 import { useAuth } from "../../context/AuthContext";
 import { batchApi } from "../../services/batchApi";
 import { downloadQrFromContainer } from "../../utils/qrDownload";
+import { STORAGE_CATEGORY_PRESETS } from "../../utils/featureHelpers";
 
 export default function CreateBatch() {
   const { user } = useAuth();
@@ -15,6 +16,11 @@ export default function CreateBatch() {
     manufacturingDate: "",
     expiryDate: "",
     quantity: "",
+    medicineCategory: "COLD_CHAIN_STANDARD",
+    minPermittedTemp: "2",
+    maxPermittedTemp: "8",
+    minPermittedHumidity: "30",
+    maxPermittedHumidity: "65",
   });
   const [fieldErrors, setFieldErrors] = useState({});
   const [formError, setFormError] = useState("");
@@ -22,6 +28,19 @@ export default function CreateBatch() {
   const [created, setCreated] = useState(null);
 
   const update = (field) => (e) => setForm((f) => ({ ...f, [field]: e.target.value }));
+
+  const handleCategoryChange = (e) => {
+    const key = e.target.value;
+    const preset = STORAGE_CATEGORY_PRESETS[key];
+    setForm((f) => ({
+      ...f,
+      medicineCategory: key,
+      minPermittedTemp: preset ? String(preset.minTemp) : f.minPermittedTemp,
+      maxPermittedTemp: preset ? String(preset.maxTemp) : f.maxPermittedTemp,
+      minPermittedHumidity: preset ? String(preset.minHumidity) : f.minPermittedHumidity,
+      maxPermittedHumidity: preset ? String(preset.maxHumidity) : f.maxPermittedHumidity,
+    }));
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -40,6 +59,17 @@ export default function CreateBatch() {
       errors.quantity = "Quantity must be a positive whole number.";
     }
 
+    const minT = Number(form.minPermittedTemp);
+    const maxT = Number(form.maxPermittedTemp);
+    const minH = Number(form.minPermittedHumidity);
+    const maxH = Number(form.maxPermittedHumidity);
+    if (!Number.isFinite(minT) || !Number.isFinite(maxT) || minT >= maxT) {
+      errors.maxPermittedTemp = "Max temperature must exceed min temperature.";
+    }
+    if (!Number.isFinite(minH) || !Number.isFinite(maxH) || minH < 0 || maxH > 100 || minH >= maxH) {
+      errors.maxPermittedHumidity = "Humidity bounds must be between 0% and 100%, with max > min.";
+    }
+
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
       setFormError("Please fix the highlighted fields.");
@@ -54,6 +84,11 @@ export default function CreateBatch() {
         manufacturingDate: form.manufacturingDate,
         expiryDate: form.expiryDate,
         quantity: Number(form.quantity),
+        medicineCategory: form.medicineCategory,
+        minPermittedTemp: minT,
+        maxPermittedTemp: maxT,
+        minPermittedHumidity: minH,
+        maxPermittedHumidity: maxH,
       });
       setCreated(batch);
     } catch (err) {
@@ -149,6 +184,54 @@ export default function CreateBatch() {
             onChange={update("quantity")}
             error={fieldErrors.quantity}
           />
+
+          <div className="pt-2 border-t border-border space-y-3">
+            <label className="block text-small font-medium text-ink">
+              Storage Condition Category (Simulated Cold-Chain Thresholds)
+              <select
+                value={form.medicineCategory}
+                onChange={handleCategoryChange}
+                className="mt-1 w-full px-3 py-2 text-body bg-surface border border-border rounded-xs focus:outline-none focus:border-primary"
+              >
+                {Object.entries(STORAGE_CATEGORY_PRESETS).map(([key, preset]) => (
+                  <option key={key} value={key}>{preset.label}</option>
+                ))}
+              </select>
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <Input
+                label="Min temp (°C)"
+                type="number"
+                step="0.5"
+                value={form.minPermittedTemp}
+                onChange={update("minPermittedTemp")}
+              />
+              <Input
+                label="Max temp (°C)"
+                type="number"
+                step="0.5"
+                value={form.maxPermittedTemp}
+                onChange={update("maxPermittedTemp")}
+                error={fieldErrors.maxPermittedTemp}
+              />
+              <Input
+                label="Min humidity (%)"
+                type="number"
+                step="1"
+                value={form.minPermittedHumidity}
+                onChange={update("minPermittedHumidity")}
+              />
+              <Input
+                label="Max humidity (%)"
+                type="number"
+                step="1"
+                value={form.maxPermittedHumidity}
+                onChange={update("maxPermittedHumidity")}
+                error={fieldErrors.maxPermittedHumidity}
+              />
+            </div>
+          </div>
+
           {formError && <Alert tone="danger">{formError}</Alert>}
           <div className="flex gap-3 mt-2">
             <Button type="submit" disabled={submitting}>

@@ -13,7 +13,8 @@ import java.util.UUID;
 @Table(name = "notifications", indexes = {
         @Index(name = "idx_notif_user", columnList = "user_id"),
         @Index(name = "idx_notif_org", columnList = "organization_id"),
-        @Index(name = "idx_notif_created", columnList = "created_at")
+        @Index(name = "idx_notif_created", columnList = "created_at"),
+        @Index(name = "idx_notif_dedup", columnList = "dedup_key")
 })
 @Getter
 @Setter
@@ -48,6 +49,36 @@ public class Notification {
     @Column(name = "notification_type", nullable = false)
     private NotificationType notificationType;
 
+    @Column(name = "severity")
+    @Builder.Default
+    private String severity = "MEDIUM";
+
+    @Column(name = "category")
+    private String category;
+
+    @Column(name = "status")
+    @Builder.Default
+    private String status = "ACTIVE";
+
+    @Column(name = "dedup_key")
+    private String dedupKey;
+
+    @Column(name = "occurrence_count")
+    @Builder.Default
+    private Integer occurrenceCount = 1;
+
+    @Column(name = "last_occurred_at")
+    private Instant lastOccurredAt;
+
+    @Column(name = "acknowledged_at")
+    private Instant acknowledgedAt;
+
+    @Column(name = "resolved_at")
+    private Instant resolvedAt;
+
+    @Column(name = "action_url")
+    private String actionUrl;
+
     @Column(name = "reference_type")
     private String referenceType;
 
@@ -65,11 +96,21 @@ public class Notification {
     public enum NotificationType {
         HIGH_RISK_BATCH,
         COLD_CHAIN_ALERT,
+        HUMIDITY_ALERT,
         FRAUD_ANOMALY,
         PREDICTED_SHORTAGE,
+        OVERSTOCK_WARNING,
         EXPIRY_WARNING,
+        EXPIRING_30D,
+        EXPIRING_7D,
+        EXPIRING_24H,
+        ALREADY_EXPIRED,
         TRANSFER_EVENT,
+        DELAYED_TRANSFER,
+        PENDING_TRANSFER,
+        MISSING_BLOCKCHAIN,
         RECALL_ALERT,
+        RECALL_ACTION_OVERDUE,
         BLOCKCHAIN_EVENT
     }
 }

@@ -16,6 +16,13 @@ public class ColdChainReadingResponse {
     private double temperature;
     private Double humidity;
     private String location;
+    private String shipmentNumber;
+    private String sensorStatus;
+    private boolean simulated;
+    private Double minTemp;
+    private Double maxTemp;
+    private Double minHumidity;
+    private Double maxHumidity;
     private Instant recordedAt;
     private Instant createdAt;
 
@@ -27,6 +34,13 @@ public class ColdChainReadingResponse {
                 .temperature(r.getTemperature())
                 .humidity(r.getHumidity())
                 .location(r.getLocation())
+                .shipmentNumber(r.getShipmentNumber())
+                .sensorStatus(r.getSensorStatus() != null ? r.getSensorStatus() : "SAFE")
+                .simulated(r.getSimulated() == null || r.getSimulated())
+                .minTemp(r.getMinTempSnapshot())
+                .maxTemp(r.getMaxTempSnapshot())
+                .minHumidity(r.getMinHumiditySnapshot())
+                .maxHumidity(r.getMaxHumiditySnapshot())
                 .recordedAt(r.getRecordedAt())
                 .createdAt(r.getCreatedAt())
                 .build();

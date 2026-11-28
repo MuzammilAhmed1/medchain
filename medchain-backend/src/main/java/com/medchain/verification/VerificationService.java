@@ -4,6 +4,8 @@ import com.medchain.batch.BatchService;
 import com.medchain.batch.BatchStatus;
 import com.medchain.batch.MedicineBatch;
 import com.medchain.blockchain.BlockchainClient;
+import com.medchain.recall.RecallCaseRepository;
+import com.medchain.recall.dto.RecallSummaryDto;
 import com.medchain.verification.dto.VerificationResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -16,6 +18,7 @@ public class VerificationService {
     private final BatchService batchService;
     private final BlockchainClient blockchainClient;
     private final com.medchain.audit.AuditEventService auditEventService;
+    private final RecallCaseRepository recallCaseRepository;
 
     @Transactional
     public VerificationResponse verify(String rawIdentifier) {
@@ -58,6 +61,13 @@ public class VerificationService {
                     "Verification warning: batch was flagged as RECALLED");
         }
 
-        return new VerificationResponse(true, authentic, batchService.getDetail(batch.getId()));
+        RecallSummaryDto recallSummary = null;
+        if (!authentic && recallCaseRepository != null) {
+            recallSummary = recallCaseRepository.findFirstByBatchIdOrderByCreatedAtDesc(batch.getId())
+                    .map(RecallSummaryDto::from)
+                    .orElse(null);
+        }
+
+        return new VerificationResponse(true, authentic, batchService.getDetail(batch.getId()), recallSummary);
     }
 }

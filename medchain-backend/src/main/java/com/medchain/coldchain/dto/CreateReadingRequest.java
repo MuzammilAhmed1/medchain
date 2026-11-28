@@ -24,6 +24,10 @@ public class CreateReadingRequest {
 
     private String location;
 
+    private String shipmentNumber;
+
+    private Boolean simulated;
+
     private Instant recordedAt;
 
     public Instant getRecordedAt() {

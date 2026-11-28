@@ -11,6 +11,8 @@ import {
   Award,
   Blocks,
   ArrowRight,
+  Bell,
+  RotateCcw,
 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { useAsync } from "../../hooks/useAsync";
@@ -100,7 +102,7 @@ export default function Dashboard() {
       </div>
 
       {/* Enterprise Platform Quick Access Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 mb-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
         <Link
           to="/app/cold-chain"
           className="p-3.5 bg-surface border border-border rounded-xs hover:border-primary transition-colors flex items-center justify-between group"
@@ -113,12 +115,23 @@ export default function Dashboard() {
         </Link>
 
         <Link
-          to="/app/anomalies"
+          to="/app/notifications"
           className="p-3.5 bg-surface border border-border rounded-xs hover:border-primary transition-colors flex items-center justify-between group"
         >
           <div className="flex items-center gap-2.5">
-            <ShieldAlert size={18} className="text-danger" />
-            <span className="text-small font-semibold text-ink">Anomaly Center</span>
+            <Bell size={18} className="text-amber-600" />
+            <span className="text-small font-semibold text-ink">Alert Center</span>
+          </div>
+          <ArrowRight size={14} className="text-ink-muted group-hover:text-primary transition-colors" />
+        </Link>
+
+        <Link
+          to="/app/recalls"
+          className="p-3.5 bg-surface border border-border rounded-xs hover:border-primary transition-colors flex items-center justify-between group"
+        >
+          <div className="flex items-center gap-2.5">
+            <RotateCcw size={18} className="text-danger" />
+            <span className="text-small font-semibold text-ink">Recall Center</span>
           </div>
           <ArrowRight size={14} className="text-ink-muted group-hover:text-primary transition-colors" />
         </Link>
@@ -130,6 +143,17 @@ export default function Dashboard() {
           <div className="flex items-center gap-2.5">
             <TrendingUp size={18} className="text-emerald-600" />
             <span className="text-small font-semibold text-ink">AI Forecasts</span>
+          </div>
+          <ArrowRight size={14} className="text-ink-muted group-hover:text-primary transition-colors" />
+        </Link>
+
+        <Link
+          to="/app/anomalies"
+          className="p-3.5 bg-surface border border-border rounded-xs hover:border-primary transition-colors flex items-center justify-between group"
+        >
+          <div className="flex items-center gap-2.5">
+            <ShieldAlert size={18} className="text-danger" />
+            <span className="text-small font-semibold text-ink">Anomaly Center</span>
           </div>
           <ArrowRight size={14} className="text-ink-muted group-hover:text-primary transition-colors" />
         </Link>
@@ -230,7 +254,12 @@ export default function Dashboard() {
                       {act.description}
                     </p>
                     <p className="text-small text-ink-muted">
-                      Batch: <Link to={`/app/batches/${act.batchId}`} className="text-primary font-mono">{act.batchId}</Link> ({act.medicineName}) • by <span className="font-medium text-ink">{act.actorName}</span> ({act.actorOrg})
+                      Batch: <Link to={`/app/batches/${act.batchId}`} className="text-primary font-mono">{act.batchId}</Link> ({act.medicineName})
+                      {act.actorName ? (
+                        <> • by <span className="font-medium text-ink">{act.actorName}</span>{act.actorOrg ? ` (${act.actorOrg})` : ""}</>
+                      ) : act.actorOrg ? (
+                        <> • <span className="font-medium text-ink">{act.actorOrg}</span></>
+                      ) : null}
                     </p>
                   </div>
                 </div>

@@ -69,6 +69,21 @@ public class MedicineBatch {
     @Column(name = "batch_number")
     private String batchNumber;
 
+    @Column(name = "medicine_category")
+    private String medicineCategory;
+
+    @Column(name = "min_permitted_temp")
+    private Double minPermittedTemp;
+
+    @Column(name = "max_permitted_temp")
+    private Double maxPermittedTemp;
+
+    @Column(name = "min_permitted_humidity")
+    private Double minPermittedHumidity;
+
+    @Column(name = "max_permitted_humidity")
+    private Double maxPermittedHumidity;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     @Builder.Default
     private Instant createdAt = Instant.now();
@@ -84,5 +99,25 @@ public class MedicineBatch {
 
     public String getBatchNumber() {
         return batchNumber != null ? batchNumber : id;
+    }
+
+    public String effectiveMedicineCategory() {
+        return medicineCategory != null && !medicineCategory.isBlank() ? medicineCategory : "COLD_CHAIN_STANDARD";
+    }
+
+    public double effectiveMinTemp() {
+        return minPermittedTemp != null ? minPermittedTemp : 2.0;
+    }
+
+    public double effectiveMaxTemp() {
+        return maxPermittedTemp != null ? maxPermittedTemp : 8.0;
+    }
+
+    public double effectiveMinHumidity() {
+        return minPermittedHumidity != null ? minPermittedHumidity : 30.0;
+    }
+
+    public double effectiveMaxHumidity() {
+        return maxPermittedHumidity != null ? maxPermittedHumidity : 65.0;
     }
 }

@@ -39,7 +39,7 @@ logging:
 
 medchain:
   cors:
-    allowed-origin-patterns: ${CORS_ALLOWED_ORIGIN_PATTERNS:http://localhost:*,https://*.vercel.app,https://*.onrender.com,https://*.netlify.app}
+    allowed-origin-patterns: ${CORS_ALLOWED_ORIGIN_PATTERNS:http://localhost:*,http://127.0.0.1:*,https://*.vercel.app,https://*.onrender.com,https://*.netlify.app}
 
   jwt:
     secret: ${MEDCHAIN_JWT_SECRET:dev-only-secret-key-please-override-me-1234567890}
@@ -69,6 +69,12 @@ medchain:
     route-deviation-threshold-meters: 1500
     unexpected-stop-minutes: 15
     impossible-speed-kph: 160
+
+  alerts:
+    expiry-window-days: ${MEDCHAIN_ALERT_EXPIRY_DAYS:30}
+    pending-transfer-hours: ${MEDCHAIN_ALERT_PENDING_HOURS:24}
+    delayed-transit-hours: ${MEDCHAIN_ALERT_DELAYED_HOURS:72}
+    scan-interval-ms: 300000
 
   seed:
     enabled: ${MEDCHAIN_SEED_DEMO_DATA:false}

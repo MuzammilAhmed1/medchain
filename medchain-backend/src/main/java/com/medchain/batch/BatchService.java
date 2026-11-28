@@ -38,6 +38,7 @@ public class BatchService {
     private final BlockchainClient blockchainClient;
     private final AiRiskClient aiRiskClient;
     private final com.medchain.audit.AuditEventService auditEventService;
+    private final com.medchain.recall.RecallService recallService;
 
     @Transactional
     public BatchDetailResponse createBatch(CreateBatchRequest request, User currentUser) {
@@ -53,11 +54,40 @@ public class BatchService {
 
         Organization manufacturer = currentUser.getOrganization();
         String batchId = generateBatchId();
+        String category = (request.medicineCategory() != null && !request.medicineCategory().isBlank())
+                ? request.medicineCategory().trim().toUpperCase()
+                : "COLD_CHAIN_STANDARD";
+        double defaultMinT = switch (category) {
+            case "ULTRA_COLD_VACCINE" -> -80.0;
+            case "FROZEN_BIOLOGIC" -> -25.0;
+            case "AMBIENT_CONTROLLED" -> 15.0;
+            default -> 2.0;
+        };
+        double defaultMaxT = switch (category) {
+            case "ULTRA_COLD_VACCINE" -> -60.0;
+            case "FROZEN_BIOLOGIC" -> -15.0;
+            case "AMBIENT_CONTROLLED" -> 25.0;
+            default -> 8.0;
+        };
+
+        double minT = request.minPermittedTemp() != null ? request.minPermittedTemp() : defaultMinT;
+        double maxT = request.maxPermittedTemp() != null ? request.maxPermittedTemp() : defaultMaxT;
+        double minH = request.minPermittedHumidity() != null ? request.minPermittedHumidity() : 30.0;
+        double maxH = request.maxPermittedHumidity() != null ? request.maxPermittedHumidity() : 65.0;
+        if (minT >= maxT || minH >= maxH) {
+            throw new com.medchain.common.exception.BadRequestException(
+                    "Storage minimum threshold must be strictly lower than maximum threshold.");
+        }
 
         MedicineBatch batch = MedicineBatch.builder()
                 .id(batchId)
                 .batchNumber(batchId)
                 .medicineName(request.medicineName())
+                .medicineCategory(category)
+                .minPermittedTemp(minT)
+                .maxPermittedTemp(maxT)
+                .minPermittedHumidity(minH)
+                .maxPermittedHumidity(maxH)
                 .manufacturer(manufacturer)
                 .manufacturingDate(request.manufacturingDate())
                 .expiryDate(request.expiryDate())
@@ -219,6 +249,12 @@ public class BatchService {
         recallOnChain.ifPresent(ev -> auditEventService.record(
                 batch, com.medchain.audit.AuditEventType.BLOCKCHAIN_RECORDED, "Relayer", "Blockchain",
                 "Recorded RECALLED on-chain (tx: " + ev.getTxHash() + ")"));
+
+        if (recallService != null) {
+            String bcStatus = recallOnChain.isPresent() ? "CONFIRMED" : "PENDING";
+            String txHash = recallOnChain.map(BlockchainEvent::getTxHash).orElse(null);
+            recallService.ensureRecallCaseForBatchRecall(batch, currentUser, bcStatus, txHash);
+        }
 
         refreshRisk(batch);
 

@@ -406,6 +406,38 @@ export default function Verify() {
               subtitle={result.batch.id}
               action={<Badge status={result.batch.status} />}
             />
+            {result.recall && (
+              <div className="mb-4 p-4 rounded-xs bg-danger-tint/40 border border-danger/30 grid sm:grid-cols-2 gap-3 text-small">
+                <div>
+                  <span className="text-xs text-ink-muted block">Recall ID</span>
+                  <span className="font-mono font-bold text-danger">{result.recall.recallId}</span>
+                </div>
+                <div>
+                  <span className="text-xs text-ink-muted block">Recall Severity</span>
+                  <span className="font-bold text-danger">{result.recall.severity}</span>
+                </div>
+                <div>
+                  <span className="text-xs text-ink-muted block">Recall Date</span>
+                  <span className="text-ink">
+                    {result.recall.recallDate ? new Date(result.recall.recallDate).toLocaleString() : "—"}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-xs text-ink-muted block">Initiating Organization</span>
+                  <span className="text-ink font-medium">{result.recall.initiatingOrg}</span>
+                </div>
+                <div className="sm:col-span-2">
+                  <span className="text-xs text-ink-muted block">Recall Reason</span>
+                  <span className="text-ink">{result.recall.reason}</span>
+                </div>
+                {result.recall.requiredAction && (
+                  <div className="sm:col-span-2">
+                    <span className="text-xs text-ink-muted block">Required Safety Action</span>
+                    <span className="text-ink font-medium">{result.recall.requiredAction}</span>
+                  </div>
+                )}
+              </div>
+            )}
             <p className="text-body text-ink">{result.batch.riskReason || "Batch recalled by manufacturer or regulatory authority."}</p>
             <Link to={`/app/batches/${result.batch.id}`} className="text-small text-primary font-medium block mt-3">
               View full batch details →

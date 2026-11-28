@@ -38,10 +38,14 @@ export function useEventSource(eventHandlers = {}) {
       const knownEvents = Array.from(new Set([
         "COLD_CHAIN_READING",
         "COLD_CHAIN_ALERT",
+        "COLD_CHAIN_ALERT_UPDATED",
+        "SIMULATION_UPDATED",
         "ANOMALY_DETECTED",
         "TRANSFER_UPDATED",
         "SHIPMENT_LOCATION_UPDATED",
         "NOTIFICATION",
+        "NOTIFICATION_UPDATED",
+        "RECALL_UPDATED",
         "BLOCKCHAIN_UPDATED",
         ...Object.keys(handlersRef.current || {})
       ]));

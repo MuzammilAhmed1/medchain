@@ -67,6 +67,36 @@ public class DemandPredictionRecord {
     @Column(length = 1500)
     private String explanation;
 
+    @Column(name = "organization_name")
+    private String organizationName;
+
+    @Column(name = "trend_direction")
+    private String trendDirection;
+
+    @Column(name = "days_of_supply")
+    private Double daysOfSupply;
+
+    @Column(name = "reorder_quantity")
+    private Integer reorderQuantity;
+
+    @Column(name = "surplus_quantity")
+    private Integer surplusQuantity;
+
+    @Column(name = "expiring_soon_units")
+    private Integer expiringSoonUnits;
+
+    @Column(name = "data_used_summary", length = 1000)
+    private String dataUsedSummary;
+
+    @Column(name = "is_estimated")
+    private Boolean estimated;
+
+    @Column(name = "recommendations_json", length = 4000)
+    private String recommendationsJson;
+
+    @Column(name = "series_json", length = 4000)
+    private String seriesJson;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     @Builder.Default
     private Instant createdAt = Instant.now();

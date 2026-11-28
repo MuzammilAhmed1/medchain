@@ -12,6 +12,8 @@ import {
   TrendingUp,
   Award,
   Blocks,
+  Bell,
+  AlertOctagon,
 } from "lucide-react";
 import { useAuth, ROLES } from "../../context/AuthContext";
 
@@ -19,6 +21,8 @@ const items = [
   { to: "/app/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { to: "/app/batches", label: "Batches", icon: Package },
   { to: "/app/cold-chain", label: "Cold chain", icon: Thermometer },
+  { to: "/app/notifications", label: "Alert center", icon: Bell },
+  { to: "/app/recalls", label: "Recalls", icon: AlertOctagon },
   { to: "/app/anomalies", label: "Anomaly center", icon: ShieldAlert },
   { to: "/app/forecasts", label: "AI forecasts", icon: TrendingUp },
   { to: "/app/trust-scores", label: "Trust scores", icon: Award },

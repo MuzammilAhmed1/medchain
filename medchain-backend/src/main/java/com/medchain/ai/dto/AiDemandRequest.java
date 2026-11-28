@@ -17,6 +17,9 @@ import java.util.List;
 public class AiDemandRequest {
     private String medicineName;
     private int currentStock;
+    private Integer forecastDays;
+    private Integer expiringSoonUnits;
+    private String organizationName;
     private List<HistoricalDemandPointDto> history;
 
     @Getter

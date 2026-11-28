@@ -14,9 +14,12 @@ import lombok.Setter;
 public class AiColdChainResponse {
     private String batchId;
     private boolean excursionDetected;
+    private boolean humidityExcursionDetected;
     private int durationMinutes;
     private double maxTemperature;
     private double minTemperature;
+    private Double maxHumidity;
+    private Double minHumidity;
     private double fluctuationRate;
     private double degreeMinutesExcursion;
     private String spoilageRisk;

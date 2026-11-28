@@ -40,6 +40,9 @@ export default function AppShell() {
     ANOMALY_DETECTED: () => {
       setUnreadCount((prev) => prev + 1);
     },
+    NOTIFICATION_UPDATED: () => {
+      notificationApi.getUnreadCount().then((res) => setUnreadCount(res.unreadCount || 0)).catch(() => {});
+    },
   });
 
   if (initializing) {
@@ -119,7 +122,7 @@ export default function AppShell() {
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto p-4 md:p-10">
+        <main className="flex-1 overflow-y-auto overflow-x-hidden p-4 md:p-10">
           <Outlet />
         </main>
       </div>

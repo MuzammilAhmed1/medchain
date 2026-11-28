@@ -26,6 +26,8 @@ import ForecastDashboard from "./pages/forecasts/ForecastDashboard";
 import OrganizationTrust from "./pages/reputation/OrganizationTrust";
 import BlockchainExplorer from "./pages/blockchain/BlockchainExplorer";
 import DriverTracker from "./pages/driver/DriverTracker";
+import NotificationCenter from "./pages/notifications/NotificationCenter";
+import RecallManagement from "./pages/recalls/RecallManagement";
 
 export default function App() {
   return (
@@ -55,6 +57,8 @@ export default function App() {
             />
             <Route path="batches/:id" element={<BatchDetails />} />
             <Route path="cold-chain" element={<ColdChainMonitoring />} />
+            <Route path="notifications" element={<NotificationCenter />} />
+            <Route path="recalls" element={<RecallManagement />} />
             <Route path="anomalies" element={<AnomalyCenter />} />
             <Route path="forecasts" element={<ForecastDashboard />} />
             <Route path="trust-scores" element={<OrganizationTrust />} />

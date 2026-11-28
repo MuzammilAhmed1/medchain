@@ -15,6 +15,14 @@ public record CreateBatchRequest(
         @NotNull(message = "Expiry date is required") @Future(message = "Expiry date must be in the future")
         LocalDate expiryDate,
         @NotNull(message = "Quantity is required") @Min(value = 1, message = "Quantity must be at least 1")
-        Integer quantity
+        Integer quantity,
+        String medicineCategory,
+        Double minPermittedTemp,
+        Double maxPermittedTemp,
+        Double minPermittedHumidity,
+        Double maxPermittedHumidity
 ) {
+    public CreateBatchRequest(String medicineName, LocalDate manufacturingDate, LocalDate expiryDate, Integer quantity) {
+        this(medicineName, manufacturingDate, expiryDate, quantity, null, null, null, null, null);
+    }
 }

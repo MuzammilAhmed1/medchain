@@ -1,5 +1,6 @@
 package com.medchain.prediction;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.medchain.ai.AiRiskClient;
 import com.medchain.ai.dto.*;
 import com.medchain.auth.Role;
@@ -12,6 +13,8 @@ import com.medchain.common.exception.ForbiddenActionException;
 import com.medchain.common.exception.ResourceNotFoundException;
 import com.medchain.notification.Notification;
 import com.medchain.notification.NotificationService;
+import com.medchain.org.Organization;
+import com.medchain.org.OrganizationRepository;
 import com.medchain.prediction.dto.DemandPredictionResponse;
 import com.medchain.prediction.dto.ExpiryPredictionResponse;
 import com.medchain.transfer.Transfer;
@@ -24,6 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -33,8 +37,11 @@ import java.util.stream.Collectors;
 @Slf4j
 public class PredictionService {
 
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+
     private final BatchRepository batchRepository;
     private final TransferRepository transferRepository;
+    private final OrganizationRepository organizationRepository;
     private final DemandPredictionRepository demandPredictionRepository;
     private final ExpiryPredictionRepository expiryPredictionRepository;
     private final AiRiskClient aiRiskClient;
@@ -42,20 +49,73 @@ public class PredictionService {
 
     @Transactional
     public List<DemandPredictionResponse> forecastDemandForAllMedicines() {
-        List<MedicineBatch> allBatches = batchRepository.findAll();
-        Set<String> medicineNames = allBatches.stream()
-                .map(MedicineBatch::getMedicineName)
-                .collect(Collectors.toSet());
+        return forecastDemand(null, null, null, 30);
+    }
 
+    @Transactional
+    public List<DemandPredictionResponse> forecastDemand(
+            User currentUser,
+            String medicineFilter,
+            UUID organizationId,
+            int forecastDays
+    ) {
+        int clampedDays = Math.max(7, Math.min(90, forecastDays));
+        Organization targetOrg = null;
+
+        if (currentUser != null && currentUser.getRole() != Role.ADMIN) {
+            if (currentUser.getOrganization() == null) {
+                throw new ForbiddenActionException("User organization required for demand forecasting.");
+            }
+            if (organizationId != null && !organizationId.equals(currentUser.getOrganization().getId())) {
+                throw new ForbiddenActionException("You are not authorized to access forecasts for another organization.");
+            }
+            targetOrg = currentUser.getOrganization();
+        } else if (organizationId != null && organizationRepository != null) {
+            targetOrg = organizationRepository.findById(organizationId)
+                    .orElseThrow(() -> new ResourceNotFoundException("Organization", "id", organizationId.toString()));
+        }
+
+        List<MedicineBatch> scopedBatches;
+        if (targetOrg != null) {
+            Map<String, MedicineBatch> visible = new LinkedHashMap<>();
+            for (MedicineBatch b : batchRepository.findAllByManufacturerOrCurrentOwnerOrderByCreatedAtDesc(targetOrg, targetOrg)) {
+                visible.put(b.getId(), b);
+            }
+            for (Transfer t : transferRepository.findAllByFromOrgOrToOrgOrderByInitiatedAtDesc(targetOrg, targetOrg)) {
+                if (t.getBatch() != null) {
+                    visible.putIfAbsent(t.getBatch().getId(), t.getBatch());
+                }
+            }
+            scopedBatches = new ArrayList<>(visible.values());
+        } else {
+            scopedBatches = batchRepository.findAll();
+        }
+
+        String medNeedle = (medicineFilter != null && !medicineFilter.isBlank()) ? medicineFilter.trim().toLowerCase() : null;
+        Set<String> medicineNames = scopedBatches.stream()
+                .map(MedicineBatch::getMedicineName)
+                .filter(name -> medNeedle == null || name.toLowerCase().contains(medNeedle))
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+
+        LocalDate horizonCutoff = LocalDate.now(ZoneOffset.UTC).plusDays(60);
         List<DemandPredictionResponse> responses = new ArrayList<>();
 
         for (String medName : medicineNames) {
-            List<MedicineBatch> medBatches = allBatches.stream()
+            List<MedicineBatch> medBatches = scopedBatches.stream()
                     .filter(b -> b.getMedicineName().equalsIgnoreCase(medName))
                     .collect(Collectors.toList());
 
+            Organization finalTargetOrg = targetOrg;
             int currentStock = medBatches.stream()
                     .filter(b -> b.getStatus() != BatchStatus.RECALLED)
+                    .filter(b -> finalTargetOrg == null || (b.getCurrentOwner() != null && b.getCurrentOwner().getId().equals(finalTargetOrg.getId())))
+                    .mapToInt(MedicineBatch::getQuantity)
+                    .sum();
+
+            int expiringSoonUnits = medBatches.stream()
+                    .filter(b -> b.getStatus() != BatchStatus.RECALLED)
+                    .filter(b -> finalTargetOrg == null || (b.getCurrentOwner() != null && b.getCurrentOwner().getId().equals(finalTargetOrg.getId())))
+                    .filter(b -> b.getExpiryDate() != null && !b.getExpiryDate().isAfter(horizonCutoff))
                     .mapToInt(MedicineBatch::getQuantity)
                     .sum();
 
@@ -68,7 +128,7 @@ public class PredictionService {
 
                 List<Transfer> transfers = transferRepository.findAllByBatchOrderByInitiatedAtAsc(b);
                 for (Transfer t : transfers) {
-                    if (t.getStatus() == TransferStatus.RECEIVED) {
+                    if (t.getStatus() == TransferStatus.RECEIVED || t.getStatus() == TransferStatus.IN_TRANSIT) {
                         history.add(AiDemandRequest.HistoricalDemandPointDto.builder()
                                 .timestamp(t.getReceivedAt() != null ? t.getReceivedAt() : t.getInitiatedAt())
                                 .quantity(b.getQuantity())
@@ -80,16 +140,21 @@ public class PredictionService {
             AiDemandRequest req = AiDemandRequest.builder()
                     .medicineName(medName)
                     .currentStock(currentStock)
+                    .forecastDays(clampedDays)
+                    .expiringSoonUnits(expiringSoonUnits)
+                    .organizationName(targetOrg != null ? targetOrg.getName() : "All Network")
                     .history(history)
                     .build();
 
             Optional<AiDemandResponse> aiResOpt = aiRiskClient.predictDemand(req);
-
             DemandPredictionRecord record;
+
             if (aiResOpt.isPresent()) {
                 AiDemandResponse aiRes = aiResOpt.get();
                 record = DemandPredictionRecord.builder()
                         .medicineName(medName)
+                        .organization(targetOrg)
+                        .organizationName(targetOrg != null ? targetOrg.getName() : "All Network")
                         .currentStock(currentStock)
                         .predictedDemand7d(aiRes.getPredictedDemand7d())
                         .predictedDemand30d(aiRes.getPredictedDemand30d())
@@ -102,24 +167,66 @@ public class PredictionService {
                         .hasSufficientData(aiRes.isHasSufficientData())
                         .modelType(aiRes.getModelType())
                         .explanation(aiRes.getExplanation())
+                        .trendDirection(aiRes.getTrendDirection())
+                        .daysOfSupply(aiRes.getDaysOfSupply())
+                        .reorderQuantity(aiRes.getReorderQuantity())
+                        .surplusQuantity(aiRes.getSurplusQuantity())
+                        .expiringSoonUnits(expiringSoonUnits)
+                        .dataUsedSummary(aiRes.getDataUsedSummary())
+                        .estimated(aiRes.getIsEstimated() == null || aiRes.getIsEstimated())
+                        .recommendationsJson(toJson(aiRes.getRecommendations()))
+                        .seriesJson(toJson(aiRes.getSeries()))
                         .build();
 
+                Organization notifyOrg = targetOrg != null ? targetOrg : (!medBatches.isEmpty() ? medBatches.get(0).getCurrentOwner() : null);
                 if (aiRes.isShortageRisk()) {
-                    notificationService.notify(
+                    notificationService.notifyWithDedup(
                             "Medicine Shortage Risk: " + medName,
                             String.format("Current inventory (%d) is below predicted 30-day demand (%d units).",
                                     currentStock, aiRes.getPredictedDemand30d()),
                             Notification.NotificationType.PREDICTED_SHORTAGE,
+                            "HIGH",
+                            "AI_RISK",
+                            "SHORTAGE:" + medName.toUpperCase() + ":" + (notifyOrg != null ? notifyOrg.getId() : "GLOBAL"),
+                            "/app/forecasts",
                             "MEDICINE",
                             medName,
                             null,
+                            notifyOrg,
+                            null
+                    );
+                } else if (aiRes.isOverstockRisk()) {
+                    notificationService.notifyWithDedup(
+                            "Overstock Alert: " + medName,
+                            String.format("Inventory (%d units) exceeds 90-day projected demand (%d units). Consider surplus redistribution.",
+                                    currentStock, aiRes.getPredictedDemand90d()),
+                            Notification.NotificationType.OVERSTOCK_WARNING,
+                            "MEDIUM",
+                            "AI_RISK",
+                            "OVERSTOCK:" + medName.toUpperCase() + ":" + (notifyOrg != null ? notifyOrg.getId() : "GLOBAL"),
+                            "/app/forecasts",
+                            "MEDICINE",
+                            medName,
                             null,
+                            notifyOrg,
                             null
                     );
                 }
             } else {
+                List<AiDemandResponse.RecommendationDto> fallbackRecs = new ArrayList<>();
+                if (expiringSoonUnits > 0) {
+                    fallbackRecs.add(AiDemandResponse.RecommendationDto.builder()
+                            .actionType("PRIORITIZE_EXPIRING")
+                            .priority("HIGH")
+                            .title("Prioritize " + expiringSoonUnits + " unit(s) nearing expiry")
+                            .rationale("Batches expire within 60 days; dispatch via FEFO.")
+                            .suggestedUnits(expiringSoonUnits)
+                            .build());
+                }
                 record = DemandPredictionRecord.builder()
                         .medicineName(medName)
+                        .organization(targetOrg)
+                        .organizationName(targetOrg != null ? targetOrg.getName() : "All Network")
                         .currentStock(currentStock)
                         .predictedDemand7d(0)
                         .predictedDemand30d(0)
@@ -131,7 +238,12 @@ public class PredictionService {
                         .sampleCount(history.size())
                         .hasSufficientData(false)
                         .modelType("linear-trend-v1.0")
-                        .explanation("AI service currently unavailable for demand calculation.")
+                        .explanation("AI service unavailable; showing live inventory and expiry metrics.")
+                        .trendDirection("INSUFFICIENT_DATA")
+                        .expiringSoonUnits(expiringSoonUnits)
+                        .dataUsedSummary("Observed " + history.size() + " supply-chain records (AI engine offline).")
+                        .estimated(true)
+                        .recommendationsJson(toJson(fallbackRecs))
                         .build();
             }
 
@@ -198,10 +310,14 @@ public class PredictionService {
                     .build();
 
             if (rl == RiskLevel.HIGH) {
-                notificationService.notify(
+                notificationService.notifyWithDedup(
                         "Expiry Risk Alert: " + batch.getId(),
                         aiRes.getExplanation(),
                         Notification.NotificationType.EXPIRY_WARNING,
+                        "HIGH",
+                        "EXPIRY",
+                        "EXPIRY_PRED:" + batch.getId() + ":" + batch.getCurrentOwner().getId(),
+                        "/app/forecasts",
                         "BATCH",
                         batch.getId(),
                         null,
@@ -257,7 +373,19 @@ public class PredictionService {
             return false;
         }
         UUID orgId = currentUser.getOrganization().getId();
-        return (batch.getManufacturer() != null && batch.getManufacturer().getId().equals(orgId))
+        boolean direct = (batch.getManufacturer() != null && batch.getManufacturer().getId().equals(orgId))
                 || (batch.getCurrentOwner() != null && batch.getCurrentOwner().getId().equals(orgId));
+        if (direct) return true;
+        return transferRepository.findAllByBatchOrderByInitiatedAtAsc(batch).stream()
+                .anyMatch(t -> t.getFromOrg().getId().equals(orgId) || t.getToOrg().getId().equals(orgId));
+    }
+
+    private String toJson(Object value) {
+        if (value == null) return null;
+        try {
+            return MAPPER.writeValueAsString(value);
+        } catch (Exception e) {
+            return null;
+        }
     }
 }

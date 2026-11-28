@@ -12,6 +12,8 @@ import com.medchain.blockchain.BlockchainClient;
 import com.medchain.common.exception.ResourceNotFoundException;
 import com.medchain.org.OrgType;
 import com.medchain.org.Organization;
+import com.medchain.recall.RecallCase;
+import com.medchain.recall.RecallCaseRepository;
 import com.medchain.verification.dto.VerificationResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,6 +44,8 @@ class VerificationServiceTest {
     private AuditEventService auditEventService;
     @Mock
     private BlockchainClient blockchainClient;
+    @Mock
+    private RecallCaseRepository recallCaseRepository;
 
     @InjectMocks
     private VerificationService verificationService;
@@ -141,12 +145,25 @@ class VerificationServiceTest {
 
         when(batchService.getBatchOrThrow("MC-2026-00001")).thenReturn(batch);
         when(batchService.getDetail("MC-2026-00001")).thenReturn(recalledDetail);
+        when(recallCaseRepository.findFirstByBatchIdOrderByCreatedAtDesc("MC-2026-00001"))
+                .thenReturn(Optional.of(RecallCase.builder()
+                        .id("MC-REC-2026-0001")
+                        .reason("Sterility risk")
+                        .severity("CRITICAL")
+                        .status("NOTIFICATIONS_SENT")
+                        .requiredAction("Quarantine immediately")
+                        .initiatingOrg(manufacturer)
+                        .blockchainStatus("CONFIRMED")
+                        .build()));
 
         VerificationResponse response = verificationService.verify("MC-2026-00001");
 
         assertThat(response.found()).isTrue();
         assertThat(response.authentic()).isFalse();
         assertThat(response.batch().status()).isEqualTo(BatchStatus.RECALLED);
+        assertThat(response.recall()).isNotNull();
+        assertThat(response.recall().getRecallId()).isEqualTo("MC-REC-2026-0001");
+        assertThat(response.recall().getSeverity()).isEqualTo("CRITICAL");
         verify(blockchainClient, never()).recordVerified(any());
     }
 

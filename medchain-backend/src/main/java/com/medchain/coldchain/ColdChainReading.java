@@ -39,6 +39,28 @@ public class ColdChainReading {
     @Column
     private String location;
 
+    @Column(name = "shipment_number")
+    private String shipmentNumber;
+
+    @Column(name = "sensor_status")
+    private String sensorStatus;
+
+    @Column(name = "is_simulated")
+    @Builder.Default
+    private Boolean simulated = true;
+
+    @Column(name = "min_temp_snapshot")
+    private Double minTempSnapshot;
+
+    @Column(name = "max_temp_snapshot")
+    private Double maxTempSnapshot;
+
+    @Column(name = "min_humidity_snapshot")
+    private Double minHumiditySnapshot;
+
+    @Column(name = "max_humidity_snapshot")
+    private Double maxHumiditySnapshot;
+
     @Column(name = "recorded_at", nullable = false)
     private Instant recordedAt;
 

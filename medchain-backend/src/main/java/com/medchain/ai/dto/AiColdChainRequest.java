@@ -17,5 +17,7 @@ public class AiColdChainRequest {
     private String batchId;
     private double minPermitted;
     private double maxPermitted;
+    private Double minHumidity;
+    private Double maxHumidity;
     private List<ColdChainSensorPointDto> readings;
 }

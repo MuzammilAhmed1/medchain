@@ -9,6 +9,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/api/v1/predictions")
@@ -18,8 +19,15 @@ public class PredictionController {
     private final PredictionService predictionService;
 
     @GetMapping("/demand")
-    public ResponseEntity<List<DemandPredictionResponse>> getDemandPredictions() {
-        return ResponseEntity.ok(predictionService.forecastDemandForAllMedicines());
+    public ResponseEntity<List<DemandPredictionResponse>> getDemandPredictions(
+            @AuthenticationPrincipal User currentUser,
+            @RequestParam(required = false) String medicine,
+            @RequestParam(required = false) UUID organizationId,
+            @RequestParam(required = false, defaultValue = "30") int forecastDays
+    ) {
+        return ResponseEntity.ok(
+                predictionService.forecastDemand(currentUser, medicine, organizationId, forecastDays)
+        );
     }
 
     @GetMapping("/expiry/{batchId}")

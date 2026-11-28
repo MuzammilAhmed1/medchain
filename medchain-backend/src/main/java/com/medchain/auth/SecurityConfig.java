@@ -50,7 +50,7 @@ public class SecurityConfig {
         return config.getAuthenticationManager();
     }
 
-    @org.springframework.beans.factory.annotation.Value("${medchain.cors.allowed-origin-patterns:http://localhost:*,https://*.vercel.app,https://*.onrender.com,https://*.netlify.app}")
+    @org.springframework.beans.factory.annotation.Value("${medchain.cors.allowed-origin-patterns:http://localhost:*,http://127.0.0.1:*,https://*.vercel.app,https://*.onrender.com,https://*.netlify.app}")
     private String allowedOrigins;
 
     @Bean

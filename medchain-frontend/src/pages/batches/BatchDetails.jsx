@@ -91,9 +91,17 @@ export default function BatchDetails() {
         title={batch.medicineName}
         description={<span className="font-mono text-small text-ink-muted">{batch.id}</span>}
         action={
-          <div className="flex items-center gap-2">
+          <div className="flex items-center flex-wrap gap-2">
             <Badge status={batch.status} />
             {batch.riskLevel && <Badge status={batch.riskLevel} />}
+            <Link to={`/app/cold-chain?batchId=${encodeURIComponent(batch.id)}`}>
+              <Button variant="secondary" size="sm">Monitor Cold Chain</Button>
+            </Link>
+            {batch.status === "RECALLED" && (
+              <Link to="/app/recalls">
+                <Button variant="danger" size="sm">View Recall Case</Button>
+              </Link>
+            )}
             {canRecall && (
               <Button variant="danger" size="sm" onClick={handleRecall} disabled={recalling}>
                 {recalling ? "Recalling…" : "Recall batch"}

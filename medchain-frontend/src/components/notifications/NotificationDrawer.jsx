@@ -1,13 +1,27 @@
-import { useEffect, useState } from "react";
-import { X, Bell, Check, CheckCheck, AlertTriangle, ShieldAlert, Thermometer, ArrowRightLeft, Package } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import {
+  X,
+  Bell,
+  Check,
+  CheckCheck,
+  AlertTriangle,
+  ShieldAlert,
+  Thermometer,
+  ArrowRightLeft,
+  Package,
+  AlertOctagon,
+  ExternalLink,
+} from "lucide-react";
 import { notificationApi } from "../../services/notificationApi";
 
 export default function NotificationDrawer({ isOpen, onClose, onNotificationCountChange }) {
+  const navigate = useNavigate();
   const [notifications, setNotifications] = useState([]);
   const [loading, setLoading] = useState(false);
   const [filter, setFilter] = useState("ALL"); // ALL or UNREAD
 
-  const fetchNotifications = async () => {
+  const fetchNotifications = useCallback(async () => {
     setLoading(true);
     try {
       const res = await notificationApi.getNotifications(0, 50);
@@ -20,13 +34,13 @@ export default function NotificationDrawer({ isOpen, onClose, onNotificationCoun
     } finally {
       setLoading(false);
     }
-  };
+  }, [onNotificationCountChange]);
 
   useEffect(() => {
     if (isOpen) {
       fetchNotifications();
     }
-  }, [isOpen]);
+  }, [isOpen, fetchNotifications]);
 
   const handleMarkRead = async (id) => {
     try {
@@ -42,6 +56,18 @@ export default function NotificationDrawer({ isOpen, onClose, onNotificationCoun
     }
   };
 
+  const handleAcknowledge = async (id) => {
+    try {
+      const updated = await notificationApi.acknowledge(id);
+      setNotifications((prev) => prev.map((n) => (n.id === id ? updated : n)));
+      if (onNotificationCountChange) {
+        onNotificationCountChange((prev) => Math.max(0, prev - 1));
+      }
+    } catch (err) {
+      console.error("Failed to acknowledge notification:", err);
+    }
+  };
+
   const handleMarkAllRead = async () => {
     try {
       await notificationApi.markAllAsRead();
@@ -49,6 +75,22 @@ export default function NotificationDrawer({ isOpen, onClose, onNotificationCoun
       if (onNotificationCountChange) onNotificationCountChange(0);
     } catch (err) {
       console.error("Failed to mark all notifications as read:", err);
+    }
+  };
+
+  const handleNavigate = async (n) => {
+    if (!n.isRead) {
+      await handleMarkRead(n.id);
+    }
+    onClose();
+    if (n.actionUrl) {
+      navigate(n.actionUrl);
+    } else if (n.referenceType === "BATCH" && n.referenceId) {
+      navigate(`/app/batches/${n.referenceId}`);
+    } else if (n.referenceType === "SHIPMENT" && n.referenceId) {
+      navigate(`/app/transfers/${n.referenceId}`);
+    } else {
+      navigate("/app/notifications");
     }
   };
 
@@ -61,14 +103,24 @@ export default function NotificationDrawer({ isOpen, onClose, onNotificationCoun
   const getIcon = (type) => {
     switch (type) {
       case "COLD_CHAIN_ALERT":
+      case "HUMIDITY_ALERT":
         return <Thermometer size={16} className="text-danger" />;
+      case "RECALL_ALERT":
+      case "RECALL_ACTION_OVERDUE":
+        return <AlertOctagon size={16} className="text-danger" />;
       case "FRAUD_ANOMALY":
       case "HIGH_RISK_BATCH":
         return <ShieldAlert size={16} className="text-danger" />;
       case "PREDICTED_SHORTAGE":
       case "EXPIRY_WARNING":
+      case "EXPIRING_30D":
+      case "EXPIRING_7D":
+      case "EXPIRING_24H":
+      case "ALREADY_EXPIRED":
         return <AlertTriangle size={16} className="text-warning" />;
       case "TRANSFER_EVENT":
+      case "DELAYED_TRANSFER":
+      case "PENDING_TRANSFER":
         return <ArrowRightLeft size={16} className="text-primary" />;
       default:
         return <Package size={16} className="text-ink-muted" />;
@@ -86,12 +138,23 @@ export default function NotificationDrawer({ isOpen, onClose, onNotificationCoun
               <Bell size={20} className="text-primary" />
               <h2 className="text-h3 font-semibold text-ink">Notifications</h2>
             </div>
-            <button
-              onClick={onClose}
-              className="p-1 rounded-xs hover:bg-canvas text-ink-muted hover:text-ink transition-colors"
-            >
-              <X size={20} />
-            </button>
+            <div className="flex items-center gap-2">
+              <button
+                onClick={() => {
+                  onClose();
+                  navigate("/app/notifications");
+                }}
+                className="text-xs text-primary font-medium hover:underline flex items-center gap-1"
+              >
+                Alert Center <ExternalLink size={12} />
+              </button>
+              <button
+                onClick={onClose}
+                className="p-1 rounded-xs hover:bg-canvas text-ink-muted hover:text-ink transition-colors"
+              >
+                <X size={20} />
+              </button>
+            </div>
           </div>
 
           {/* Controls */}
@@ -144,7 +207,8 @@ export default function NotificationDrawer({ isOpen, onClose, onNotificationCoun
               filtered.map((n) => (
                 <div
                   key={n.id}
-                  className={`p-4 transition-colors ${
+                  onClick={() => handleNavigate(n)}
+                  className={`p-4 transition-colors cursor-pointer hover:bg-canvas/70 ${
                     n.isRead ? "bg-surface opacity-75" : "bg-primary-tint/30"
                   }`}
                 >
@@ -157,7 +221,10 @@ export default function NotificationDrawer({ isOpen, onClose, onNotificationCoun
                         <p className="text-body font-medium text-ink truncate">{n.title}</p>
                         {!n.isRead && (
                           <button
-                            onClick={() => handleMarkRead(n.id)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleMarkRead(n.id);
+                            }}
                             title="Mark read"
                             className="text-ink-muted hover:text-primary transition-colors p-0.5"
                           >
@@ -166,12 +233,28 @@ export default function NotificationDrawer({ isOpen, onClose, onNotificationCoun
                         )}
                       </div>
                       <p className="text-small text-ink-muted mt-1 leading-relaxed">{n.message}</p>
-                      <div className="flex items-center gap-3 mt-2 text-xs text-ink-muted">
-                        <span>{new Date(n.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                        {n.referenceId && (
-                          <span className="font-mono bg-canvas px-1.5 py-0.5 rounded-xs border border-border">
-                            {n.referenceId}
+                      <div className="flex flex-wrap items-center gap-2 mt-2 text-xs text-ink-muted">
+                        <span>{new Date(n.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</span>
+                        {n.severity && (
+                          <span className="px-1.5 py-0.5 rounded-xs bg-canvas border border-border text-[10px] font-bold uppercase text-ink">
+                            {n.severity}
                           </span>
+                        )}
+                        {n.occurrenceCount > 1 && (
+                          <span className="px-1.5 py-0.5 rounded-xs bg-canvas border border-border text-[10px] font-mono">
+                            ×{n.occurrenceCount}
+                          </span>
+                        )}
+                        {n.status === "ACTIVE" && (
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleAcknowledge(n.id);
+                            }}
+                            className="ml-auto text-[11px] text-primary hover:underline font-medium"
+                          >
+                            Acknowledge
+                          </button>
                         )}
                       </div>
                     </div>

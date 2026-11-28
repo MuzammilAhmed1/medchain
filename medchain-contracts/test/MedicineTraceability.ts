@@ -158,5 +158,14 @@ describe("MedicineTraceability", function () {
         contract.initiateTransfer("NOT-A-REAL-BATCH", distributor.address)
       ).to.be.revertedWith("MedChain: batch does not exist");
     });
+
+    it("reverts transfer to zero address", async function () {
+      const { contract } = await networkHelpers.loadFixture(deployFixture);
+      await contract.createBatch(BATCH_ID);
+
+      await expect(
+        contract.initiateTransfer(BATCH_ID, ethers.ZeroAddress)
+      ).to.be.revertedWith("MedChain: recipient cannot be the zero address");
+    });
   });
 });
