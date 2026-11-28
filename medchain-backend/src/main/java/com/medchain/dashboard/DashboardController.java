@@ -10,6 +10,7 @@ import com.medchain.batch.MedicineBatch;
 import com.medchain.batch.RiskLevel;
 import com.medchain.batch.dto.BatchSummaryResponse;
 import com.medchain.org.Organization;
+import com.medchain.transfer.Transfer;
 import com.medchain.transfer.TransferRepository;
 import com.medchain.transfer.dto.TransferResponse;
 import lombok.RequiredArgsConstructor;
@@ -19,7 +20,10 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/dashboard")
@@ -34,8 +38,21 @@ public class DashboardController {
     public ResponseEntity<DashboardResponse> get(@AuthenticationPrincipal User currentUser) {
         if (currentUser != null && currentUser.getRole() != Role.ADMIN) {
             Organization org = currentUser.getOrganization();
-            List<MedicineBatch> myBatches =
-                    batchRepository.findAllByManufacturerOrCurrentOwnerOrderByCreatedAtDesc(org, org);
+            Map<String, MedicineBatch> visible = new LinkedHashMap<>();
+            if (org != null) {
+                for (MedicineBatch b : batchRepository.findAllByManufacturerOrCurrentOwnerOrderByCreatedAtDesc(org, org)) {
+                    visible.put(b.getId(), b);
+                }
+                for (Transfer t : transferRepository.findAllByFromOrgOrToOrgOrderByInitiatedAtDesc(org, org)) {
+                    MedicineBatch b = t.getBatch();
+                    if (b != null) {
+                        visible.putIfAbsent(b.getId(), b);
+                    }
+                }
+            }
+            List<MedicineBatch> myBatches = visible.values().stream()
+                    .sorted(Comparator.comparing(MedicineBatch::getCreatedAt).reversed())
+                    .toList();
 
             long total = myBatches.size();
             long recalled = myBatches.stream().filter(b -> b.getStatus() == BatchStatus.RECALLED).count();
