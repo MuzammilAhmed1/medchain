@@ -7,7 +7,6 @@ import {
   Package,
   CheckCircle2,
   Info,
-  Calendar,
 } from "lucide-react";
 import { PageHeader, Card, CardHeader, CardBody } from "../../components/ui";
 import { forecastApi } from "../../services/forecastApi";
@@ -293,28 +292,62 @@ export default function ForecastDashboard() {
                     <div className="p-3 bg-surface border border-border rounded-xs">
                       <span className="text-xs text-ink-muted block">Current Quantity</span>
                       <span className="text-body font-bold text-ink">
-                        {singleBatchExpiry.currentQuantity.toLocaleString()} units
+                        {(singleBatchExpiry.currentQuantity ?? 0).toLocaleString()} units
                       </span>
                     </div>
                     <div className="p-3 bg-surface border border-border rounded-xs">
                       <span className="text-xs text-ink-muted block">Daily Depletion Rate</span>
                       <span className="text-body font-bold text-ink">
-                        {singleBatchExpiry.dailyBurnRate.toFixed(1)} units/day
+                        {Number(singleBatchExpiry.dailyBurnRate ?? 0).toFixed(1)} units/day
                       </span>
                     </div>
                     <div className="p-3 bg-surface border border-border rounded-xs">
                       <span className="text-xs text-ink-muted block">Projected Movement</span>
                       <span className="text-body font-bold text-ink">
-                        {singleBatchExpiry.predictedMovement.toLocaleString()} units
+                        {(singleBatchExpiry.predictedMovement ?? 0).toLocaleString()} units
                       </span>
                     </div>
                     <div className="p-3 bg-surface border border-border rounded-xs">
                       <span className="text-xs text-ink-muted block">Estimated Unused at Expiry</span>
                       <span className="text-body font-bold text-danger">
-                        {singleBatchExpiry.estimatedRemaining.toLocaleString()} ({singleBatchExpiry.remainingPercentage}%)
+                        {(singleBatchExpiry.estimatedRemaining ?? 0).toLocaleString()} ({singleBatchExpiry.remainingPercentage ?? 0}%)
                       </span>
                     </div>
                   </div>
+                </div>
+              )}
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader
+              title="High Expiry Risk Batches"
+              description="Batches previously flagged with HIGH expiry waste risk across your authorized inventory."
+            />
+            <CardBody>
+              {expiryBatches.length === 0 ? (
+                <p className="text-small text-ink-muted">
+                  No batches are currently flagged as high expiry risk. Select a batch above to evaluate its latest depletion velocity.
+                </p>
+              ) : (
+                <div className="grid md:grid-cols-2 gap-4">
+                  {expiryBatches.map((item) => (
+                    <div
+                      key={item.id || item.batchId}
+                      className="p-4 bg-canvas border border-danger/30 rounded-xs space-y-2"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-small font-bold text-ink">{item.batchId}</span>
+                        <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-danger text-white">
+                          {item.riskLevel} RISK
+                        </span>
+                      </div>
+                      <p className="text-xs text-ink-muted">
+                        {item.daysToExpiry} days to expiry · Est. unused {(item.estimatedRemaining ?? 0).toLocaleString()} units ({item.remainingPercentage ?? 0}%)
+                      </p>
+                      <p className="text-xs text-ink">{item.explanation}</p>
+                    </div>
+                  ))}
                 </div>
               )}
             </CardBody>

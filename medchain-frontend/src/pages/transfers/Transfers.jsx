@@ -1,18 +1,13 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { format } from "date-fns";
 import { Link } from "react-router-dom";
 import {
   Truck,
   CheckCircle2,
-  Clock,
   MapPin,
   ExternalLink,
   Plus,
   ArrowRight,
-  Radio,
-  Building2,
-  Calendar,
-  AlertCircle,
   Trash2,
   Navigation,
   Compass
@@ -76,6 +71,7 @@ export default function Transfers() {
   const [cleaning, setCleaning] = useState(false);
   const [actionLoadingId, setActionLoadingId] = useState(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  const hasInitializedOriginRef = useRef(false);
 
   const { loading, error, data } = useAsync(
     () => Promise.all([
@@ -91,23 +87,17 @@ export default function Transfers() {
 
   const refresh = () => setRefreshKey((k) => k + 1);
 
-  // Pre-populate default origin from current user's organization profile or Raichur preset
+  // Pre-populate default origin from current user's organization profile once on initial load
   useEffect(() => {
-    if (!originAddress) {
-      if (currentOrg) {
-        const addr = currentOrg.formattedAddress || currentOrg.address || (currentOrg.city ? `${currentOrg.city}, ${currentOrg.state || "Karnataka"}` : "Plot 12, Industrial Area, Raichur, Karnataka 584102");
-        setOriginAddress(addr);
-        if (currentOrg.latitude != null) setOriginLat(String(currentOrg.latitude));
-        else setOriginLat("16.2120");
-        if (currentOrg.longitude != null) setOriginLng(String(currentOrg.longitude));
-        else setOriginLng("77.3439");
-      } else {
-        setOriginAddress("Plot 12, Industrial Area, Raichur, Karnataka 584102");
-        setOriginLat("16.2120");
-        setOriginLng("77.3439");
-      }
+    if (hasInitializedOriginRef.current) return;
+    if (currentOrg) {
+      hasInitializedOriginRef.current = true;
+      const addr = currentOrg.formattedAddress || currentOrg.address || (currentOrg.city ? `${currentOrg.city}, ${currentOrg.state || "Karnataka"}` : "Plot 12, Industrial Area, Raichur, Karnataka 584102");
+      setOriginAddress(addr);
+      setOriginLat(currentOrg.latitude != null ? String(currentOrg.latitude) : "16.2120");
+      setOriginLng(currentOrg.longitude != null ? String(currentOrg.longitude) : "77.3439");
     }
-  }, [currentOrg, originAddress]);
+  }, [currentOrg]);
 
   // Real-time SSE updates
   useEventSource({
@@ -237,17 +227,19 @@ export default function Transfers() {
           description="Real-data shipment workflows with origin and destination GPS tracking & Google Maps routing."
         />
         <div className="flex items-center gap-2">
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={handleCleanup}
-            disabled={cleaning}
-            title="Clean up test shipments and reset batches to CREATED"
-            className="text-ink-muted hover:text-danger hover:border-danger/40"
-          >
-            <Trash2 className="w-4 h-4 mr-1.5" />
-            {cleaning ? "Cleaning…" : "Clear Test Shipments"}
-          </Button>
+          {user?.role === ROLES.ADMIN && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={handleCleanup}
+              disabled={cleaning}
+              title="Clean up test shipments and reset batches to CREATED"
+              className="text-ink-muted hover:text-danger hover:border-danger/40"
+            >
+              <Trash2 className="w-4 h-4 mr-1.5" />
+              {cleaning ? "Cleaning…" : "Clear Test Shipments"}
+            </Button>
+          )}
           {user?.role !== ROLES.PHARMACY && active !== "New Shipment" && (
             <Button variant="primary" size="sm" onClick={() => setActive("New Shipment")}>
               <Plus className="w-4 h-4 mr-1.5" /> New Shipment

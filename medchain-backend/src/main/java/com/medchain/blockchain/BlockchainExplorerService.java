@@ -13,10 +13,12 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -38,13 +40,16 @@ public class BlockchainExplorerService {
                 .orElseThrow(() -> new ResourceNotFoundException("MedicineBatch", "id", batchId));
 
         List<BlockchainEvent> bcEvents = blockchainEventRepository.findAllByBatchOrderByTimestampAsc(batch);
-        Map<BlockchainEventType, BlockchainEvent> bcMap = bcEvents.stream()
-                .collect(Collectors.toMap(BlockchainEvent::getType, e -> e, (e1, e2) -> e2));
+        Map<BlockchainEventType, Deque<BlockchainEvent>> bcQueues = new EnumMap<>(BlockchainEventType.class);
+        for (BlockchainEvent event : bcEvents) {
+            bcQueues.computeIfAbsent(event.getType(), k -> new ArrayDeque<>()).addLast(event);
+        }
 
         List<BatchCustodyTimelineDto.TimelineItemDto> items = new ArrayList<>();
 
         // 1. Creation stage
-        BlockchainEvent createdBc = bcMap.get(BlockchainEventType.BATCH_CREATED);
+        Deque<BlockchainEvent> createdQueue = bcQueues.get(BlockchainEventType.BATCH_CREATED);
+        BlockchainEvent createdBc = createdQueue != null ? createdQueue.pollFirst() : null;
         items.add(BatchCustodyTimelineDto.TimelineItemDto.builder()
                 .stage("CREATED")
                 .title("Batch Created")
@@ -56,10 +61,12 @@ public class BlockchainExplorerService {
                 .isBlockchainConfirmed(createdBc != null)
                 .build());
 
-        // 2. Transfers
+        // 2. Transfers (consume events chronologically per hop so multi-hop txHashes stay distinct)
         List<Transfer> transfers = transferRepository.findAllByBatchOrderByInitiatedAtAsc(batch);
+        Deque<BlockchainEvent> initQueue = bcQueues.get(BlockchainEventType.TRANSFER_INITIATED);
+        Deque<BlockchainEvent> recvQueue = bcQueues.get(BlockchainEventType.TRANSFER_RECEIVED);
         for (Transfer t : transfers) {
-            BlockchainEvent initBc = bcMap.get(BlockchainEventType.TRANSFER_INITIATED);
+            BlockchainEvent initBc = initQueue != null ? initQueue.pollFirst() : null;
             items.add(BatchCustodyTimelineDto.TimelineItemDto.builder()
                     .stage("IN_TRANSIT")
                     .title("Transfer Initiated")
@@ -72,7 +79,7 @@ public class BlockchainExplorerService {
                     .build());
 
             if (t.getReceivedAt() != null) {
-                BlockchainEvent recvBc = bcMap.get(BlockchainEventType.TRANSFER_RECEIVED);
+                BlockchainEvent recvBc = recvQueue != null ? recvQueue.pollFirst() : null;
                 items.add(BatchCustodyTimelineDto.TimelineItemDto.builder()
                         .stage("RECEIVED")
                         .title("Transfer Received")
@@ -87,7 +94,8 @@ public class BlockchainExplorerService {
         }
 
         // 3. Verification if verified
-        BlockchainEvent verifiedBc = bcMap.get(BlockchainEventType.VERIFIED);
+        Deque<BlockchainEvent> verifiedQueue = bcQueues.get(BlockchainEventType.VERIFIED);
+        BlockchainEvent verifiedBc = verifiedQueue != null ? verifiedQueue.pollFirst() : null;
         if (verifiedBc != null || batch.getStatus().name().equals("VERIFIED")) {
             items.add(BatchCustodyTimelineDto.TimelineItemDto.builder()
                     .stage("VERIFIED")
@@ -102,7 +110,8 @@ public class BlockchainExplorerService {
         }
 
         // 4. Recall if recalled
-        BlockchainEvent recalledBc = bcMap.get(BlockchainEventType.RECALLED);
+        Deque<BlockchainEvent> recalledQueue = bcQueues.get(BlockchainEventType.RECALLED);
+        BlockchainEvent recalledBc = recalledQueue != null ? recalledQueue.pollFirst() : null;
         if (recalledBc != null || batch.getStatus().name().equals("RECALLED")) {
             items.add(BatchCustodyTimelineDto.TimelineItemDto.builder()
                     .stage("RECALLED")

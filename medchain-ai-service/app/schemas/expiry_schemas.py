@@ -4,11 +4,11 @@ from pydantic import BaseModel, Field
 
 class ExpiryPredictRequest(BaseModel):
     batch_id: str = Field(alias="batchId")
-    current_quantity: int = Field(alias="currentQuantity")
+    current_quantity: int = Field(ge=0, alias="currentQuantity")
     manufacturing_date: datetime = Field(alias="manufacturingDate")
     expiry_date: datetime = Field(alias="expiryDate")
-    total_units_moved: int = Field(default=0, alias="totalUnitsMoved")
-    days_in_circulation: int = Field(default=1, alias="daysInCirculation")
+    total_units_moved: int = Field(default=0, ge=0, alias="totalUnitsMoved")
+    days_in_circulation: int = Field(default=1, ge=0, alias="daysInCirculation")
 
     model_config = {"populate_by_name": True}
 

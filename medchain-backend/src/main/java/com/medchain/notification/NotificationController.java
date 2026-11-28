@@ -34,8 +34,11 @@ public class NotificationController {
     }
 
     @PatchMapping("/{id}/read")
-    public ResponseEntity<Void> markAsRead(@PathVariable UUID id) {
-        notificationService.markAsRead(id);
+    public ResponseEntity<Void> markAsRead(
+            @PathVariable UUID id,
+            @AuthenticationPrincipal User user
+    ) {
+        notificationService.markAsRead(id, user);
         return ResponseEntity.noContent().build();
     }
 

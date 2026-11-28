@@ -4,11 +4,14 @@ import com.medchain.ai.AiRiskClient;
 import com.medchain.ai.dto.AiColdChainRequest;
 import com.medchain.ai.dto.AiColdChainResponse;
 import com.medchain.ai.dto.ColdChainSensorPointDto;
+import com.medchain.auth.Role;
+import com.medchain.auth.User;
 import com.medchain.batch.BatchRepository;
 import com.medchain.batch.MedicineBatch;
 import com.medchain.coldchain.dto.ColdChainAlertResponse;
 import com.medchain.coldchain.dto.ColdChainReadingResponse;
 import com.medchain.coldchain.dto.CreateReadingRequest;
+import com.medchain.common.exception.ForbiddenActionException;
 import com.medchain.common.exception.ResourceNotFoundException;
 import com.medchain.events.SseService;
 import com.medchain.notification.Notification;
@@ -39,8 +42,14 @@ public class ColdChainService {
 
     @Transactional
     public ColdChainReadingResponse recordReading(CreateReadingRequest request) {
+        return recordReading(request, null);
+    }
+
+    @Transactional
+    public ColdChainReadingResponse recordReading(CreateReadingRequest request, User currentUser) {
         MedicineBatch batch = batchRepository.findById(request.getBatchId())
                 .orElseThrow(() -> new ResourceNotFoundException("MedicineBatch", "id", request.getBatchId()));
+        ensureBatchAccess(batch, currentUser);
 
         ColdChainReading reading = ColdChainReading.builder()
                 .batch(batch)
@@ -139,6 +148,16 @@ public class ColdChainService {
 
     @Transactional(readOnly = true)
     public List<ColdChainReadingResponse> getReadings(String batchId) {
+        return getReadings(batchId, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ColdChainReadingResponse> getReadings(String batchId, User currentUser) {
+        if (currentUser != null) {
+            MedicineBatch batch = batchRepository.findById(batchId)
+                    .orElseThrow(() -> new ResourceNotFoundException("MedicineBatch", "id", batchId));
+            ensureBatchAccess(batch, currentUser);
+        }
         return readingRepository.findByBatchIdOrderByRecordedAtAsc(batchId).stream()
                 .map(ColdChainReadingResponse::from)
                 .collect(Collectors.toList());
@@ -146,6 +165,16 @@ public class ColdChainService {
 
     @Transactional(readOnly = true)
     public List<ColdChainAlertResponse> getAlerts(String batchId) {
+        return getAlerts(batchId, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ColdChainAlertResponse> getAlerts(String batchId, User currentUser) {
+        if (currentUser != null) {
+            MedicineBatch batch = batchRepository.findById(batchId)
+                    .orElseThrow(() -> new ResourceNotFoundException("MedicineBatch", "id", batchId));
+            ensureBatchAccess(batch, currentUser);
+        }
         return alertRepository.findByBatchIdOrderByCreatedAtDesc(batchId).stream()
                 .map(ColdChainAlertResponse::from)
                 .collect(Collectors.toList());
@@ -153,8 +182,32 @@ public class ColdChainService {
 
     @Transactional(readOnly = true)
     public List<ColdChainAlertResponse> getActiveAlerts() {
+        return getActiveAlerts(null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ColdChainAlertResponse> getActiveAlerts(User currentUser) {
         return alertRepository.findByIsResolvedFalseOrderByCreatedAtDesc().stream()
+                .filter(alert -> isBatchAccessible(alert.getBatch(), currentUser))
                 .map(ColdChainAlertResponse::from)
                 .collect(Collectors.toList());
+    }
+
+    private boolean isBatchAccessible(MedicineBatch batch, User currentUser) {
+        if (currentUser == null || currentUser.getRole() == Role.ADMIN) {
+            return true;
+        }
+        if (batch == null || currentUser.getOrganization() == null) {
+            return false;
+        }
+        java.util.UUID orgId = currentUser.getOrganization().getId();
+        return (batch.getManufacturer() != null && batch.getManufacturer().getId().equals(orgId))
+                || (batch.getCurrentOwner() != null && batch.getCurrentOwner().getId().equals(orgId));
+    }
+
+    private void ensureBatchAccess(MedicineBatch batch, User currentUser) {
+        if (!isBatchAccessible(batch, currentUser)) {
+            throw new ForbiddenActionException("You are not authorized to access cold-chain telemetry for batch " + batch.getId());
+        }
     }
 }

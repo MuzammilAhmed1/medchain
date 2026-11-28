@@ -4,6 +4,28 @@ from typing import List, Dict, Any, Optional
 from app.schemas.assistant_schemas import AssistantQueryRequest, AssistantQueryResponse
 
 
+def _extract_owner_name(batch: dict, default: str = "Unknown") -> str:
+    owner = batch.get("currentOwner") or batch.get("manufacturer")
+    if isinstance(owner, dict):
+        return owner.get("name") or default
+    return str(owner) if owner else default
+
+
+def _build_shipment_status_report(b_found: dict, batch_id: str) -> str:
+    b_name = b_found.get("medicineName") or b_found.get("name") or "Pharmaceutical Cargo"
+    b_status = b_found.get("status", "CREATED")
+    b_owner = _extract_owner_name(b_found, "Origin Facility")
+    return (
+        f"### 📦 Shipment & Location Status: **{batch_id}**\n\n"
+        f"- **Medicine Cargo**: **{b_name}** (Batch `{batch_id}`)\n"
+        f"- **Current Custody / Location**: **{b_owner}**\n"
+        f"- **Batch Status**: `{b_status}`\n"
+        f"- **Shipment Status**: **No Active Transit**\n\n"
+        f"Batch **{batch_id}** is currently securely stored at **{b_owner}** and has not been dispatched onto a transport route yet.\n\n"
+        f"💡 *To track this cargo with real-time GPS telemetry and temperature sensors, initiate a transfer to a logistics carrier or destination facility.*"
+    )
+
+
 def process_assistant_query(req: AssistantQueryRequest) -> AssistantQueryResponse:
     q = req.query.lower().strip()
     batches = req.batches
@@ -53,19 +75,7 @@ def process_assistant_query(req: AssistantQueryRequest) -> AssistantQueryRespons
             b_found = next((b for b in batches if str(b.get("id", "")).upper() == target_batch_id), None)
             if b_found:
                 referenced_batches.append(target_batch_id)
-                b_name = b_found.get("medicineName") or b_found.get("name") or "Pharmaceutical Cargo"
-                b_status = b_found.get("status", "CREATED")
-                b_owner = b_found.get("currentOwner") or b_found.get("manufacturer") or "Origin Facility"
-                b_mfr = b_found.get("manufacturer") or b_owner
-                md = (
-                    f"### 📦 Shipment & Location Status: **{target_batch_id}**\n\n"
-                    f"- **Medicine Cargo**: **{b_name}** (Batch `{target_batch_id}`)\n"
-                    f"- **Current Custody / Location**: **{b_owner}**\n"
-                    f"- **Batch Status**: `{b_status}`\n"
-                    f"- **Shipment Status**: **No Active Transit**\n\n"
-                    f"Batch **{target_batch_id}** is currently securely stored at **{b_owner}** and has not been dispatched onto a transport route yet.\n\n"
-                    f"💡 *To track this cargo with real-time GPS telemetry and temperature sensors, initiate a transfer to a logistics carrier or destination facility.*"
-                )
+                md = _build_shipment_status_report(b_found, target_batch_id)
                 return AssistantQueryResponse(
                     answerMarkdown=md,
                     referencedBatchIds=referenced_batches,
@@ -336,7 +346,7 @@ def process_assistant_query(req: AssistantQueryRequest) -> AssistantQueryRespons
             risk_score = batch.get("riskScore", 0)
             risk_level = batch.get("riskLevel", "LOW")
             expiry = batch.get("expiryDate", "N/A")
-            owner = batch.get("currentOwner", {}).get("name", "Unknown")
+            owner = _extract_owner_name(batch, "Unknown")
 
             # Check related alerts, anomalies & transfers
             b_alerts = [a for a in alerts if a.get("batchId") == batch["id"]]
@@ -408,7 +418,7 @@ def process_assistant_query(req: AssistantQueryRequest) -> AssistantQueryRespons
             md += "| :--- | :--- | :--- | :---: | :---: | :--- |\n"
             for b in high_risk_batches[:10]:
                 referenced_batches.append(b["id"])
-                owner = b.get("currentOwner", {}).get("name", "N/A")
+                owner = _extract_owner_name(b, "N/A")
                 md += f"| **{b['id']}** | {b.get('medicineName')} | {owner} | {b.get('riskScore', 0)}/100 | `{b.get('riskLevel')}` | {b.get('status')} |\n"
             suggested_actions = [
                 f"Why is {high_risk_batches[0]['id']} risky?",

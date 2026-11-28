@@ -39,18 +39,26 @@ async function request(path, { method = "GET", body, auth = true } = {}) {
   }
 
   let response;
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 30000);
   try {
     response = await fetch(`${BASE_URL}${path}`, {
       method,
       headers,
       body: body ? JSON.stringify(body) : undefined,
+      signal: controller.signal,
     });
-  } catch (networkError) {
+  } catch (err) {
+    if (err?.name === "AbortError") {
+      throw new ApiError("Request timed out while waiting for the MedChain server.", 0, []);
+    }
     throw new ApiError(
-      "Could not reach the MedChain server. Is the backend running on localhost:8080?",
+      `Could not reach the MedChain server (${BASE_URL}). Please verify the backend is running.`,
       0,
       []
     );
+  } finally {
+    clearTimeout(timeoutId);
   }
 
   const isJson = response.headers.get("content-type")?.includes("application/json");

@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Navigate, Outlet } from "react-router-dom";
-import { Menu, Bell, Sparkles, Radio } from "lucide-react";
+import { Menu, Bell, Sparkles } from "lucide-react";
 import Sidebar from "../components/nav/Sidebar";
 import NotificationDrawer from "../components/notifications/NotificationDrawer";
 import AssistantDrawer from "../components/assistant/AssistantDrawer";

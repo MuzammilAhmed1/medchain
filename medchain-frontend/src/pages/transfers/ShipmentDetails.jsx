@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   Clock,
   ShieldCheck,
-  Building2,
   Package,
   Radio,
   ExternalLink,
@@ -17,6 +16,7 @@ import {
 import { Card, Badge, Button, Alert, LoadingBlock } from "../../components/ui";
 import { useAuth } from "../../context/AuthContext";
 import { transferApi } from "../../services/transferApi";
+import { blockchainApi } from "../../services/blockchainApi";
 import { useEventSource } from "../../hooks/useEventSource";
 
 function formatDate(val) {
@@ -35,6 +35,8 @@ export default function ShipmentDetails() {
 
   const [shipment, setShipment] = useState(null);
   const [history, setHistory] = useState([]);
+  const [blockchainTimeline, setBlockchainTimeline] = useState([]);
+  const [blockchainStatus, setBlockchainStatus] = useState(null);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
   const [error, setError] = useState("");
@@ -43,12 +45,18 @@ export default function ShipmentDetails() {
   const loadShipmentData = async () => {
     try {
       setError("");
-      const [shipmentRes, historyRes] = await Promise.all([
+      const [shipmentRes, historyRes, bcStatusRes] = await Promise.all([
         transferApi.get(id),
         transferApi.historyOf(id).catch(() => []),
+        blockchainApi.getStatus().catch(() => null),
       ]);
       setShipment(shipmentRes);
       setHistory(Array.isArray(historyRes) ? historyRes : []);
+      setBlockchainStatus(bcStatusRes);
+      if (shipmentRes?.batchId) {
+        const tlRes = await blockchainApi.getBatchTimeline(shipmentRes.batchId).catch(() => null);
+        setBlockchainTimeline(Array.isArray(tlRes?.timeline) ? tlRes.timeline : []);
+      }
     } catch (err) {
       setError(err.message || "Failed to load shipment details.");
     } finally {
@@ -423,16 +431,44 @@ export default function ShipmentDetails() {
             <ShieldCheck className="w-4 h-4 text-emerald-600" />
             <span className="text-xs font-semibold uppercase tracking-wider">Cryptographic Ledger</span>
           </div>
-          <div>
-            <span className="text-xs text-ink-muted block">Integrity Status</span>
-            <span className="text-small font-medium text-emerald-600 flex items-center gap-1">
-              <CheckCircle2 className="w-3.5 h-3.5" /> Verified On-Chain
-            </span>
-          </div>
-          <div>
-            <span className="text-xs text-ink-muted block">Smart Contract Ledger</span>
-            <span className="text-small text-ink">MedicineTraceability.sol</span>
-          </div>
+          {(() => {
+            const confirmedItems = blockchainTimeline.filter((item) => item.isBlockchainConfirmed && item.txHash);
+            const latestConfirmed = confirmedItems[confirmedItems.length - 1];
+            return (
+              <>
+                <div>
+                  <span className="text-xs text-ink-muted block">Integrity Status</span>
+                  {latestConfirmed ? (
+                    <span className="text-small font-medium text-emerald-600 flex items-center gap-1">
+                      <CheckCircle2 className="w-3.5 h-3.5" /> Confirmed On-Chain ({confirmedItems.length} tx)
+                    </span>
+                  ) : blockchainStatus && !blockchainStatus.enabled ? (
+                    <span className="text-small font-medium text-ink-muted">
+                      Off-Chain Audit Only (Blockchain disabled)
+                    </span>
+                  ) : (
+                    <span className="text-small font-medium text-amber-700">
+                      Pending On-Chain Confirmation
+                    </span>
+                  )}
+                </div>
+                {latestConfirmed?.txHash && (
+                  <div>
+                    <span className="text-xs text-ink-muted block">Latest Tx Hash</span>
+                    <span className="text-xs font-mono text-ink break-all">
+                      {latestConfirmed.txHash.slice(0, 14)}…{latestConfirmed.txHash.slice(-8)}
+                    </span>
+                  </div>
+                )}
+                <div>
+                  <span className="text-xs text-ink-muted block">Smart Contract</span>
+                  <span className="text-xs font-mono text-ink break-all">
+                    {blockchainStatus?.contractAddress || "MedicineTraceability.sol"}
+                  </span>
+                </div>
+              </>
+            );
+          })()}
         </Card>
       </div>
 

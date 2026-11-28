@@ -7,7 +7,9 @@ export function useEventSource(eventHandlers = {}) {
   const reconnectTimeoutRef = useRef(null);
   const handlersRef = useRef(eventHandlers);
 
-  handlersRef.current = eventHandlers;
+  useEffect(() => {
+    handlersRef.current = eventHandlers;
+  });
 
   useEffect(() => {
     let isMounted = true;

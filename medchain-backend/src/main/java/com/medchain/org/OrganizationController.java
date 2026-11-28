@@ -24,6 +24,7 @@ public class OrganizationController {
 
     private final OrganizationRepository organizationRepository;
     private final GoogleGeocodingService geocodingService;
+    private final com.medchain.auth.JwtAuthFilter jwtAuthFilter;
 
     @GetMapping
     public ResponseEntity<List<OrganizationResponse>> list(
@@ -37,10 +38,12 @@ public class OrganizationController {
 
     @GetMapping("/current")
     public ResponseEntity<OrganizationResponse> current(@AuthenticationPrincipal User currentUser) {
-        if (currentUser.getOrganization() == null) {
+        if (currentUser == null || currentUser.getOrganization() == null) {
             throw new ResourceNotFoundException("User does not belong to any organization.");
         }
-        return ResponseEntity.ok(OrganizationResponse.from(currentUser.getOrganization()));
+        Organization freshOrg = organizationRepository.findById(currentUser.getOrganization().getId())
+                .orElse(currentUser.getOrganization());
+        return ResponseEntity.ok(OrganizationResponse.from(freshOrg));
     }
 
     @GetMapping("/{id}")
@@ -115,6 +118,9 @@ public class OrganizationController {
         }
 
         Organization saved = organizationRepository.save(org);
+        if (jwtAuthFilter != null) {
+            jwtAuthFilter.evictAll();
+        }
         return ResponseEntity.ok(OrganizationResponse.from(saved));
     }
 }

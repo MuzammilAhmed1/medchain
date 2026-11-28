@@ -45,7 +45,14 @@ export default function App() {
           <Route path="/app" element={<AppShell />}>
             <Route path="dashboard" element={<Dashboard />} />
             <Route path="batches" element={<BatchList />} />
-            <Route path="batches/new" element={<CreateBatch />} />
+            <Route
+              path="batches/new"
+              element={
+                <RequireRole roles={[ROLES.MANUFACTURER]}>
+                  <CreateBatch />
+                </RequireRole>
+              }
+            />
             <Route path="batches/:id" element={<BatchDetails />} />
             <Route path="cold-chain" element={<ColdChainMonitoring />} />
             <Route path="anomalies" element={<AnomalyCenter />} />

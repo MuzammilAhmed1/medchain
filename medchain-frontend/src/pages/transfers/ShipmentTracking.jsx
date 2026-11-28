@@ -1,21 +1,16 @@
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { format } from "date-fns";
 import {
   ArrowLeft,
-  Truck,
-  MapPin,
   Clock,
   Radio,
   Navigation,
   RefreshCw,
   AlertTriangle,
-  CheckCircle2,
   ShieldCheck,
-  ShieldAlert,
   Compass,
   Gauge,
-  Calendar,
   Layers,
   ChevronDown,
   ChevronUp,
@@ -26,8 +21,7 @@ import {
   Check,
   CircleDot
 } from "lucide-react";
-import { PageHeader, Card, Badge, Button, Alert, LoadingBlock } from "../../components/ui";
-import { useAuth } from "../../context/AuthContext";
+import { Card, Button, Alert, LoadingBlock } from "../../components/ui";
 import { transferApi } from "../../services/transferApi";
 import { useEventSource } from "../../hooks/useEventSource";
 import ShipmentTrackingMap from "./ShipmentTrackingMap";
@@ -84,12 +78,11 @@ function formatDuration(seconds) {
 export default function ShipmentTracking() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const { user } = useAuth();
 
   const [summary, setSummary] = useState(null);
   const [trail, setTrail] = useState([]);
   const [history, setHistory] = useState([]);
-  const [historyPage, setHistoryPage] = useState(0);
+  const [historyPage] = useState(0);
   const [showHistory, setShowHistory] = useState(false);
   const [autoFollow, setAutoFollow] = useState(true);
   const [loading, setLoading] = useState(true);
@@ -144,12 +137,13 @@ export default function ShipmentTracking() {
   };
 
   // Decode the road coordinates from the highway route
-  const roadCoords = summary?.route?.encodedPolyline
-    ? decodePolyline(summary.route.encodedPolyline)
-    : [];
+  const roadCoords = useMemo(
+    () => (summary?.route?.encodedPolyline ? decodePolyline(summary.route.encodedPolyline) : []),
+    [summary]
+  );
 
   // Simulate a realistic GPS ping along the exact highway road
-  const handleSimulateStep = async () => {
+  const handleSimulateStep = useCallback(async () => {
     if (!summary) return;
     setSimulating(true);
     try {
@@ -217,7 +211,7 @@ export default function ShipmentTracking() {
     } finally {
       setSimulating(false);
     }
-  };
+  }, [summary, roadCoords, loadData]);
 
   // Auto-drive simulation loop
   useEffect(() => {
@@ -231,7 +225,7 @@ export default function ShipmentTracking() {
     }, 3500);
 
     return () => clearInterval(interval);
-  }, [autoSimulating, summary, roadCoords]);
+  }, [autoSimulating, handleSimulateStep]);
 
   if (loading) {
     return (

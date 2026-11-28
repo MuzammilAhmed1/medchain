@@ -18,6 +18,9 @@ public interface AnomalyEventRepository extends JpaRepository<AnomalyEvent, UUID
     List<AnomalyEvent> findByOrganizationIdOrderByCreatedAtDesc(UUID organizationId);
 
     @EntityGraph(attributePaths = {"batch", "organization"})
+    Page<AnomalyEvent> findByOrganizationIdOrderByCreatedAtDesc(UUID organizationId, Pageable pageable);
+
+    @EntityGraph(attributePaths = {"batch", "organization"})
     Page<AnomalyEvent> findAllByOrderByCreatedAtDesc(Pageable pageable);
 
     long countBySeverityIn(List<AnomalyEvent.AnomalySeverity> severities);

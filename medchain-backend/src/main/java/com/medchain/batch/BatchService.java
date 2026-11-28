@@ -41,6 +41,16 @@ public class BatchService {
 
     @Transactional
     public BatchDetailResponse createBatch(CreateBatchRequest request, User currentUser) {
+        if (request.manufacturingDate() == null || request.expiryDate() == null
+                || !request.expiryDate().isAfter(request.manufacturingDate())) {
+            throw new com.medchain.common.exception.BadRequestException(
+                    "Expiry date must be strictly after manufacturing date.");
+        }
+        if (currentUser.getOrganization() == null) {
+            throw new com.medchain.common.exception.ForbiddenActionException(
+                    "User must belong to a manufacturer organization to create batches.");
+        }
+
         Organization manufacturer = currentUser.getOrganization();
         String batchId = generateBatchId();
 
@@ -80,12 +90,27 @@ public class BatchService {
     }
 
     public List<BatchSummaryResponse> listForUser(User currentUser) {
-        if (currentUser.getRole() == com.medchain.auth.Role.ADMIN) {
+        if (currentUser == null || currentUser.getRole() == com.medchain.auth.Role.ADMIN) {
             return listAll();
         }
         Organization org = currentUser.getOrganization();
-        return batchRepository.findAllByManufacturerOrCurrentOwnerOrderByCreatedAtDesc(org, org)
-                .stream().map(BatchSummaryResponse::from).toList();
+        if (org == null) {
+            return List.of();
+        }
+        java.util.LinkedHashMap<String, MedicineBatch> visible = new java.util.LinkedHashMap<>();
+        for (MedicineBatch b : batchRepository.findAllByManufacturerOrCurrentOwnerOrderByCreatedAtDesc(org, org)) {
+            visible.put(b.getId(), b);
+        }
+        for (Transfer t : transferRepository.findAllByFromOrgOrToOrgOrderByInitiatedAtDesc(org, org)) {
+            MedicineBatch b = t.getBatch();
+            if (b != null) {
+                visible.putIfAbsent(b.getId(), b);
+            }
+        }
+        return visible.values().stream()
+                .sorted(java.util.Comparator.comparing(MedicineBatch::getCreatedAt).reversed())
+                .map(BatchSummaryResponse::from)
+                .toList();
     }
 
     public MedicineBatch getBatchOrThrow(String id) {
@@ -94,8 +119,27 @@ public class BatchService {
     }
 
     public BatchDetailResponse getDetail(String id) {
+        return getDetail(id, null);
+    }
+
+    public BatchDetailResponse getDetail(String id, User currentUser) {
         MedicineBatch batch = getBatchOrThrow(id);
         List<Transfer> transfers = transferRepository.findAllByBatchOrderByInitiatedAtAsc(batch);
+
+        if (currentUser != null && currentUser.getRole() != com.medchain.auth.Role.ADMIN) {
+            java.util.UUID orgId = currentUser.getOrganization() != null ? currentUser.getOrganization().getId() : null;
+            boolean authorized = orgId != null && (
+                    batch.getManufacturer().getId().equals(orgId)
+                    || batch.getCurrentOwner().getId().equals(orgId)
+                    || transfers.stream().anyMatch(t ->
+                            t.getFromOrg().getId().equals(orgId) || t.getToOrg().getId().equals(orgId))
+            );
+            if (!authorized) {
+                throw new com.medchain.common.exception.ForbiddenActionException(
+                        "You are not authorized to view details for batch " + id);
+            }
+        }
+
         List<BlockchainEvent> events = blockchainEventRepository.findAllByBatchOrderByTimestampAsc(batch);
         List<com.medchain.audit.AuditEvent> auditEvents = auditEventService.getTimelineForBatch(batch);
 
@@ -155,9 +199,15 @@ public class BatchService {
     public BatchDetailResponse recall(String id, com.medchain.auth.User currentUser) {
         MedicineBatch batch = getBatchOrThrow(id);
 
-        if (!batch.getManufacturer().getId().equals(currentUser.getOrganization().getId())) {
+        if (currentUser.getOrganization() == null
+                || !batch.getManufacturer().getId().equals(currentUser.getOrganization().getId())) {
             throw new com.medchain.common.exception.ForbiddenActionException(
                     "Only the manufacturer that created this batch can recall it.");
+        }
+
+        if (batch.getStatus() == BatchStatus.RECALLED) {
+            throw new com.medchain.common.exception.BadRequestException(
+                    "Batch " + id + " has already been recalled.");
         }
 
         markRecalled(batch);

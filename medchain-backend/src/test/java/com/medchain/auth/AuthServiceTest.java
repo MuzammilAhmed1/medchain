@@ -4,6 +4,7 @@ import com.medchain.auth.dto.AuthResponse;
 import com.medchain.auth.dto.LoginRequest;
 import com.medchain.auth.dto.RegisterRequest;
 import com.medchain.common.exception.BadRequestException;
+import com.medchain.common.exception.ForbiddenActionException;
 import com.medchain.org.OrgType;
 import com.medchain.org.Organization;
 import com.medchain.org.OrganizationRepository;
@@ -122,5 +123,66 @@ class AuthServiceTest {
         assertThat(response.token()).isEqualTo("jwt-123");
         assertThat(response.user().email()).isEqualTo("jane@apex.com");
         verify(authenticationManager).authenticate(any());
+    }
+
+    @Test
+    void registerRejectsAdminRoleSelfAssignment() {
+        RegisterRequest request = new RegisterRequest(
+                "Attacker",
+                "attacker@evil.com",
+                "password123",
+                "Evil Admin Org",
+                Role.ADMIN,
+                OrgType.ADMIN
+        );
+
+        when(userRepository.existsByEmail("attacker@evil.com")).thenReturn(false);
+
+        assertThatThrownBy(() -> authService.register(request))
+                .isInstanceOf(ForbiddenActionException.class)
+                .hasMessageContaining("Administrator accounts cannot be created");
+
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void registerRejectsExistingOrganizationName() {
+        RegisterRequest request = new RegisterRequest(
+                "Attacker",
+                "hijack@evil.com",
+                "password123",
+                "Apex Pharma",
+                Role.MANUFACTURER,
+                OrgType.MANUFACTURER
+        );
+
+        when(userRepository.existsByEmail("hijack@evil.com")).thenReturn(false);
+        when(organizationRepository.findByName("Apex Pharma")).thenReturn(Optional.of(testOrg));
+
+        assertThatThrownBy(() -> authService.register(request))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("already registered");
+
+        verify(userRepository, never()).save(any());
+    }
+
+    @Test
+    void registerRejectsMismatchedOrganizationType() {
+        RegisterRequest request = new RegisterRequest(
+                "Bob",
+                "bob@neworg.com",
+                "password123",
+                "New Org",
+                Role.PHARMACY,
+                OrgType.MANUFACTURER
+        );
+
+        when(userRepository.existsByEmail("bob@neworg.com")).thenReturn(false);
+
+        assertThatThrownBy(() -> authService.register(request))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("Organization type must match");
+
+        verify(userRepository, never()).save(any());
     }
 }

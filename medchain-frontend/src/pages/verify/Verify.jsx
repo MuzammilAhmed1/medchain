@@ -316,14 +316,26 @@ export default function Verify() {
         </Card>
       )}
 
-      {checked && result?.found && result.authentic && (
+      {checked && result?.found && result.authentic && (() => {
+        const isExpired = result.batch?.expiryDate && new Date(`${result.batch.expiryDate}T23:59:59Z`) < new Date();
+        return (
         <div className="flex flex-col gap-6">
-          <Card className="border-success bg-success-tint">
+          <Card className={isExpired ? "border-warning bg-amber-50" : "border-success bg-success-tint"}>
             <div className="flex items-center gap-3">
-              <CheckCircle2 className="text-success shrink-0" size={28} />
+              {isExpired ? (
+                <AlertTriangle className="text-amber-600 shrink-0" size={28} />
+              ) : (
+                <CheckCircle2 className="text-success shrink-0" size={28} />
+              )}
               <div>
-                <p className="text-h3 text-success-text">Authentic medicine</p>
-                <p className="text-small text-success-text/80">Confirmed against tamper-proof blockchain records.</p>
+                <p className={`text-h3 ${isExpired ? "text-amber-900" : "text-success-text"}`}>
+                  {isExpired ? "Authentic batch — Expired" : "Authentic medicine"}
+                </p>
+                <p className={`text-small ${isExpired ? "text-amber-800" : "text-success-text/80"}`}>
+                  {isExpired
+                    ? `This batch is genuine in MedChain records, but its expiry date (${result.batch.expiryDate}) has passed. Do not dispense.`
+                    : "Confirmed against MedChain custody and tamper-proof ledger records."}
+                </p>
               </div>
             </div>
           </Card>
@@ -348,9 +360,11 @@ export default function Verify() {
               </div>
               <div>
                 <dt className="text-label text-ink-muted">Expiry Date</dt>
-                <dd className="text-body text-ink">{result.batch.expiryDate}</dd>
+                <dd className={`text-body ${isExpired ? "text-danger font-semibold" : "text-ink"}`}>
+                  {result.batch.expiryDate} {isExpired ? "(Expired)" : ""}
+                </dd>
               </div>
-              {result.batch.riskLevel && (
+              {result.batch.riskLevel && result.batch.riskScore != null && (
                 <div>
                   <dt className="text-label text-ink-muted">AI Risk Assessment</dt>
                   <dd className="text-body text-ink">
@@ -370,7 +384,8 @@ export default function Verify() {
             </Card>
           )}
         </div>
-      )}
+        );
+      })()}
 
       {checked && result?.found && !result.authentic && (
         <div className="flex flex-col gap-6">

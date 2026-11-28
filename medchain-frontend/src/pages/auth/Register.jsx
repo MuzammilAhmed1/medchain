@@ -19,11 +19,6 @@ const roleOptions = [
     label: "Pharmacy",
     description: "Receives batches from distributors, dispenses to patients, and performs QR authenticity verifications.",
   },
-  {
-    value: ROLES.ADMIN,
-    label: "System Admin / Regulator",
-    description: "Oversight role with comprehensive visibility across audits, transactions, and system health.",
-  },
 ];
 
 export default function Register() {

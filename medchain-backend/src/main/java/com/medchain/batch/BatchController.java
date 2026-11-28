@@ -25,15 +25,18 @@ public class BatchController {
             @RequestParam(required = false, defaultValue = "false") boolean all,
             @AuthenticationPrincipal User currentUser
     ) {
-        if (all || currentUser == null || currentUser.getRole() == com.medchain.auth.Role.ADMIN) {
+        if (currentUser != null && currentUser.getRole() == com.medchain.auth.Role.ADMIN) {
             return ResponseEntity.ok(batchService.listAll());
         }
         return ResponseEntity.ok(batchService.listForUser(currentUser));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<BatchDetailResponse> detail(@PathVariable String id) {
-        return ResponseEntity.ok(batchService.getDetail(id));
+    public ResponseEntity<BatchDetailResponse> detail(
+            @PathVariable String id,
+            @AuthenticationPrincipal User currentUser
+    ) {
+        return ResponseEntity.ok(batchService.getDetail(id, currentUser));
     }
 
     @PostMapping

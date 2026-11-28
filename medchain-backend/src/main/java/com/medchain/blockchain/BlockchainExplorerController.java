@@ -44,7 +44,7 @@ public class BlockchainExplorerController {
     public ResponseEntity<Map<String, Object>> getBlockchainStatus() {
         Map<String, Object> status = new LinkedHashMap<>();
         status.put("enabled", properties.enabled());
-        status.put("rpcUrl", properties.rpcUrl());
+        status.put("rpcUrl", sanitizeRpcUrl(properties.rpcUrl()));
         status.put("contractAddress", properties.contractAddress());
         status.put("chainId", properties.chainId());
         try {
@@ -60,5 +60,20 @@ public class BlockchainExplorerController {
             status.put("error", e.getMessage());
         }
         return ResponseEntity.ok(status);
+    }
+
+    private String sanitizeRpcUrl(String rpcUrl) {
+        if (rpcUrl == null || rpcUrl.isBlank()) {
+            return "";
+        }
+        try {
+            java.net.URI uri = java.net.URI.create(rpcUrl.trim());
+            if (uri.getScheme() != null && uri.getHost() != null) {
+                int port = uri.getPort();
+                return uri.getScheme() + "://" + uri.getHost() + (port > 0 ? ":" + port : "");
+            }
+        } catch (Exception ignored) {
+        }
+        return rpcUrl;
     }
 }

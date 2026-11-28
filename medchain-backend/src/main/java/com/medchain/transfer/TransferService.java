@@ -111,6 +111,9 @@ public class TransferService {
         if (batch.getStatus() == BatchStatus.RECALLED) {
             throw new BadRequestException("This batch has been recalled and cannot be transferred.");
         }
+        if (batch.getExpiryDate() != null && batch.getExpiryDate().isBefore(LocalDate.now(ZoneOffset.UTC))) {
+            throw new BadRequestException("This batch has expired and cannot be transferred.");
+        }
         if (batch.getStatus() == BatchStatus.IN_TRANSIT) {
             throw new BadRequestException("This batch already has a transfer in progress.");
         }
@@ -356,32 +359,80 @@ public class TransferService {
     }
 
     public TransferResponse getById(String id) {
-        return TransferResponse.from(findTransferOrThrow(id));
+        return getById(id, null);
+    }
+
+    public TransferResponse getById(String id, User currentUser) {
+        Transfer transfer = findTransferOrThrow(id);
+        ensureTransferVisibleToUser(transfer, currentUser);
+        return TransferResponse.from(transfer);
     }
 
     public List<AuditEvent> getShipmentHistory(String id) {
+        return getShipmentHistory(id, null);
+    }
+
+    public List<AuditEvent> getShipmentHistory(String id, User currentUser) {
         Transfer transfer = findTransferOrThrow(id);
+        ensureTransferVisibleToUser(transfer, currentUser);
         return auditEventService.getTimelineForBatch(transfer.getBatch());
     }
 
     public List<TransferResponse> pendingFor(Organization org) {
+        if (org == null) {
+            return List.of();
+        }
         return transferRepository.findAllByToOrgAndStatusInOrderByInitiatedAtDesc(
                 org, List.of(TransferStatus.INITIATED, TransferStatus.IN_TRANSIT))
                 .stream().map(TransferResponse::from).toList();
     }
 
     public List<TransferResponse> history() {
+        return history(null);
+    }
+
+    public List<TransferResponse> history(User currentUser) {
         return transferRepository.findAllByStatusOrderByInitiatedAtDesc(TransferStatus.RECEIVED)
-                .stream().map(TransferResponse::from).toList();
+                .stream()
+                .filter(t -> isTransferVisibleToUser(t, currentUser))
+                .map(TransferResponse::from)
+                .toList();
     }
 
     public List<TransferResponse> all(TransferStatus status) {
-        if (status != null) {
-            return transferRepository.findAllByStatusOrderByInitiatedAtDesc(status)
-                    .stream().map(TransferResponse::from).toList();
+        return all(status, null);
+    }
+
+    public List<TransferResponse> all(TransferStatus status, User currentUser) {
+        List<Transfer> raw = (status != null)
+                ? transferRepository.findAllByStatusOrderByInitiatedAtDesc(status)
+                : transferRepository.findAllByOrderByInitiatedAtDesc();
+        return raw.stream()
+                .filter(t -> isTransferVisibleToUser(t, currentUser))
+                .map(TransferResponse::from)
+                .toList();
+    }
+
+    private boolean isTransferVisibleToUser(Transfer transfer, User currentUser) {
+        if (currentUser == null || currentUser.getRole() == Role.ADMIN) {
+            return true;
         }
-        return transferRepository.findAllByOrderByInitiatedAtDesc()
-                .stream().map(TransferResponse::from).toList();
+        if (currentUser.getOrganization() == null) {
+            return false;
+        }
+        UUID orgId = currentUser.getOrganization().getId();
+        boolean isParticipant = (transfer.getFromOrg() != null && transfer.getFromOrg().getId().equals(orgId))
+                || (transfer.getToOrg() != null && transfer.getToOrg().getId().equals(orgId));
+        boolean isManufacturer = transfer.getBatch() != null
+                && transfer.getBatch().getManufacturer() != null
+                && transfer.getBatch().getManufacturer().getId().equals(orgId);
+        return isParticipant || isManufacturer;
+    }
+
+    private void ensureTransferVisibleToUser(Transfer transfer, User currentUser) {
+        if (!isTransferVisibleToUser(transfer, currentUser)) {
+            throw new ForbiddenActionException("You are not authorized to access this shipment.");
+        }
     }
 
     public List<TransferResponse> all() {

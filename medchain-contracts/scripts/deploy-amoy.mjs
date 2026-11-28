@@ -33,7 +33,12 @@ const abi = artifact.abi;
 const bytecode = "0x" + artifact.evm.bytecode.object;
 
 const RPC_URL = process.env.AMOY_RPC_URL || "https://polygon-amoy-bor-rpc.publicnode.com";
-const PRIVATE_KEY = process.env.AMOY_PRIVATE_KEY || "0x269506435a337c6190c1c7ab9f498f87abfcf31c11a25d88461c2bc75e13f11c";
+const PRIVATE_KEY = process.env.AMOY_PRIVATE_KEY;
+
+if (!PRIVATE_KEY) {
+  console.error("ERROR: AMOY_PRIVATE_KEY environment variable is required to deploy.");
+  process.exit(1);
+}
 
 console.log(`Connecting to RPC: ${RPC_URL}`);
 const provider = new ethers.JsonRpcProvider(RPC_URL);

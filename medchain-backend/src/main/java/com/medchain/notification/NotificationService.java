@@ -2,6 +2,7 @@ package com.medchain.notification;
 
 import com.medchain.auth.Role;
 import com.medchain.auth.User;
+import com.medchain.common.exception.ForbiddenActionException;
 import com.medchain.events.SseService;
 import com.medchain.org.Organization;
 import lombok.RequiredArgsConstructor;
@@ -67,7 +68,22 @@ public class NotificationService {
 
     @Transactional
     public void markAsRead(UUID id) {
+        markAsRead(id, null);
+    }
+
+    @Transactional
+    public void markAsRead(UUID id, User user) {
         notificationRepository.findById(id).ifPresent(n -> {
+            if (user != null && user.getRole() != Role.ADMIN) {
+                boolean isGlobal = n.getUser() == null && n.getOrganization() == null && n.getTargetRole() == null;
+                boolean matchesUser = n.getUser() != null && n.getUser().getId().equals(user.getId());
+                boolean matchesOrg = n.getOrganization() != null && user.getOrganization() != null
+                        && n.getOrganization().getId().equals(user.getOrganization().getId());
+                boolean matchesRole = n.getTargetRole() != null && n.getTargetRole() == user.getRole();
+                if (!isGlobal && !matchesUser && !matchesOrg && !matchesRole) {
+                    throw new ForbiddenActionException("You are not authorized to modify this notification.");
+                }
+            }
             n.setRead(true);
             notificationRepository.save(n);
         });

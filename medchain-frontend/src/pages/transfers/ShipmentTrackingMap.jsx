@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { Truck, MapPin, Navigation, Maximize2, ShieldCheck, AlertTriangle, Layers, Crosshair } from "lucide-react";
+import { Layers, Crosshair } from "lucide-react";
 import { Button } from "../../components/ui";
 
 // Client-side Google Encoded Polyline decoder
@@ -64,10 +64,8 @@ export default function ShipmentTrackingMap({
   currentLocation,
   route,
   trail = [],
-  trackingStatus = "WAITING_FOR_SIGNAL",
   shipmentNumber,
   autoFollow = true,
-  onToggleAutoFollow,
 }) {
   const mapContainerRef = useRef(null);
   const [map, setMap] = useState(null);

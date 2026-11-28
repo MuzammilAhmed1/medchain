@@ -2,21 +2,14 @@ import React, { useState, useEffect, useRef, useCallback } from "react";
 import { useParams, Link } from "react-router-dom";
 import {
   Navigation,
-  MapPin,
-  Truck,
   Compass,
   Gauge,
-  Clock,
-  ShieldCheck,
-  AlertTriangle,
   Play,
   Square,
-  RefreshCw,
-  CheckCircle2,
   ExternalLink,
   Smartphone
 } from "lucide-react";
-import { Card, Badge, Button, Alert, LoadingBlock } from "../../components/ui";
+import { Badge, Button, Alert, LoadingBlock } from "../../components/ui";
 import { transferApi } from "../../services/transferApi";
 
 export default function DriverTracker() {

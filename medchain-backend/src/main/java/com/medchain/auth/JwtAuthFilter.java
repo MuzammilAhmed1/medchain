@@ -38,6 +38,17 @@ public class JwtAuthFilter extends OncePerRequestFilter {
         return fresh;
     }
 
+    public void evictUser(String email) {
+        if (email != null) {
+            userCache.remove(email.trim().toLowerCase());
+            userCache.remove(email);
+        }
+    }
+
+    public void evictAll() {
+        userCache.clear();
+    }
+
     @Override
     protected void doFilterInternal(
             @NonNull HttpServletRequest request,

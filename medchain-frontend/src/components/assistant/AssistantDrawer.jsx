@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { X, Sparkles, Send, ArrowUpRight, Bot, User, ShieldCheck } from "lucide-react";
+import { X, Sparkles, Send, ArrowUpRight, Bot, User } from "lucide-react";
 import { Link } from "react-router-dom";
 import { assistantApi } from "../../services/assistantApi";
 import { useAuth } from "../../context/AuthContext";

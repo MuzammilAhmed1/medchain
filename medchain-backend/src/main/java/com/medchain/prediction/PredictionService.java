@@ -2,10 +2,13 @@ package com.medchain.prediction;
 
 import com.medchain.ai.AiRiskClient;
 import com.medchain.ai.dto.*;
+import com.medchain.auth.Role;
+import com.medchain.auth.User;
 import com.medchain.batch.BatchRepository;
 import com.medchain.batch.BatchStatus;
 import com.medchain.batch.MedicineBatch;
 import com.medchain.batch.RiskLevel;
+import com.medchain.common.exception.ForbiddenActionException;
 import com.medchain.common.exception.ResourceNotFoundException;
 import com.medchain.notification.Notification;
 import com.medchain.notification.NotificationService;
@@ -141,8 +144,16 @@ public class PredictionService {
 
     @Transactional
     public ExpiryPredictionResponse predictBatchExpiry(String batchId) {
+        return predictBatchExpiry(batchId, null);
+    }
+
+    @Transactional
+    public ExpiryPredictionResponse predictBatchExpiry(String batchId, User currentUser) {
         MedicineBatch batch = batchRepository.findById(batchId)
                 .orElseThrow(() -> new ResourceNotFoundException("MedicineBatch", "id", batchId));
+        if (!isBatchAccessible(batch, currentUser)) {
+            throw new ForbiddenActionException("You are not authorized to access expiry forecasts for batch " + batchId);
+        }
 
         List<Transfer> transfers = transferRepository.findAllByBatchOrderByInitiatedAtAsc(batch);
         int totalUnitsMoved = (int) transfers.stream()
@@ -227,8 +238,26 @@ public class PredictionService {
 
     @Transactional(readOnly = true)
     public List<ExpiryPredictionResponse> getHighExpiryRiskBatches() {
+        return getHighExpiryRiskBatches(null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ExpiryPredictionResponse> getHighExpiryRiskBatches(User currentUser) {
         return expiryPredictionRepository.findByRiskLevelInOrderByCreatedAtDesc(List.of(RiskLevel.HIGH)).stream()
+                .filter(rec -> isBatchAccessible(rec.getBatch(), currentUser))
                 .map(ExpiryPredictionResponse::from)
                 .collect(Collectors.toList());
+    }
+
+    private boolean isBatchAccessible(MedicineBatch batch, User currentUser) {
+        if (currentUser == null || currentUser.getRole() == Role.ADMIN) {
+            return true;
+        }
+        if (batch == null || currentUser.getOrganization() == null) {
+            return false;
+        }
+        UUID orgId = currentUser.getOrganization().getId();
+        return (batch.getManufacturer() != null && batch.getManufacturer().getId().equals(orgId))
+                || (batch.getCurrentOwner() != null && batch.getCurrentOwner().getId().equals(orgId));
     }
 }

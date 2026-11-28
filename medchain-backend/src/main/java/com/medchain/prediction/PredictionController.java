@@ -1,9 +1,11 @@
 package com.medchain.prediction;
 
+import com.medchain.auth.User;
 import com.medchain.prediction.dto.DemandPredictionResponse;
 import com.medchain.prediction.dto.ExpiryPredictionResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -21,12 +23,17 @@ public class PredictionController {
     }
 
     @GetMapping("/expiry/{batchId}")
-    public ResponseEntity<ExpiryPredictionResponse> getBatchExpiryPrediction(@PathVariable String batchId) {
-        return ResponseEntity.ok(predictionService.predictBatchExpiry(batchId));
+    public ResponseEntity<ExpiryPredictionResponse> getBatchExpiryPrediction(
+            @PathVariable String batchId,
+            @AuthenticationPrincipal User currentUser
+    ) {
+        return ResponseEntity.ok(predictionService.predictBatchExpiry(batchId, currentUser));
     }
 
     @GetMapping("/expiry")
-    public ResponseEntity<List<ExpiryPredictionResponse>> getHighExpiryRiskBatches() {
-        return ResponseEntity.ok(predictionService.getHighExpiryRiskBatches());
+    public ResponseEntity<List<ExpiryPredictionResponse>> getHighExpiryRiskBatches(
+            @AuthenticationPrincipal User currentUser
+    ) {
+        return ResponseEntity.ok(predictionService.getHighExpiryRiskBatches(currentUser));
     }
 }

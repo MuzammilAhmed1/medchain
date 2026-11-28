@@ -21,8 +21,11 @@ public class AnomalyController {
     private final AnomalyService anomalyService;
 
     @PostMapping("/analyze/{batchId}")
-    public ResponseEntity<AnomalyResponse> runAnalysis(@PathVariable String batchId) {
-        AnomalyEvent event = anomalyService.analyzeBatchAnomalies(batchId);
+    public ResponseEntity<AnomalyResponse> runAnalysis(
+            @PathVariable String batchId,
+            @AuthenticationPrincipal User user
+    ) {
+        AnomalyEvent event = anomalyService.analyzeBatchAnomalies(batchId, user);
         return ResponseEntity.ok(AnomalyResponse.from(event));
     }
 
@@ -35,7 +38,10 @@ public class AnomalyController {
     }
 
     @GetMapping("/batches/{batchId}")
-    public ResponseEntity<List<AnomalyResponse>> getBatchAnomalies(@PathVariable String batchId) {
-        return ResponseEntity.ok(anomalyService.getAnomaliesForBatch(batchId));
+    public ResponseEntity<List<AnomalyResponse>> getBatchAnomalies(
+            @PathVariable String batchId,
+            @AuthenticationPrincipal User user
+    ) {
+        return ResponseEntity.ok(anomalyService.getAnomaliesForBatch(batchId, user));
     }
 }

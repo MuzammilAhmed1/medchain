@@ -11,7 +11,6 @@ import {
   Send,
   Flame,
   Snowflake,
-  PlusCircle,
 } from "lucide-react";
 import {
   ResponsiveContainer,

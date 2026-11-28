@@ -99,7 +99,7 @@ export default function Landing() {
               </form>
 
               <div className="mt-5 pt-4 border-t border-border/60 flex items-center justify-between text-xs text-ink-muted">
-                <span>✓ Tamper-proof Ethereum ledger</span>
+                <span>✓ Tamper-proof EVM blockchain ledger</span>
                 <span>✓ Zero login required</span>
               </div>
             </div>
@@ -225,7 +225,7 @@ export default function Landing() {
               </div>
               <h3 className="text-h3 font-semibold text-ink mb-2">Immutable Blockchain Audit</h3>
               <p className="text-small text-ink-muted leading-relaxed">
-                Every batch lifecycle transition is committed to smart contracts on Ethereum, generating
+                Every batch lifecycle transition is committed to EVM smart contracts, generating
                 verifiable cryptographic transaction receipts and block timestamps.
               </p>
             </div>
@@ -283,7 +283,7 @@ export default function Landing() {
               <span className="text-xs font-bold uppercase tracking-wider text-primary">Core Backend</span>
               <h4 className="text-h3 font-semibold text-ink mt-1 mb-2">Spring Boot 3</h4>
               <p className="text-small text-ink-muted">
-                Java 17 REST API, Spring Security with stateless JWTs, Hibernate JPA, and Web3j Ethereum integration.
+                Java 17 REST API, Spring Security with stateless JWTs, Hibernate JPA, and Web3j EVM integration.
               </p>
             </div>
 

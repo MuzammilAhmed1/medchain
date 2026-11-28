@@ -10,7 +10,7 @@ class HistoricalDemandPoint(BaseModel):
 
 class DemandPredictRequest(BaseModel):
     medicine_name: str = Field(alias="medicineName")
-    current_stock: int = Field(alias="currentStock")
+    current_stock: int = Field(ge=0, alias="currentStock")
     history: List[HistoricalDemandPoint] = Field(default_factory=list)
 
     model_config = {"populate_by_name": True}

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { format } from "date-fns";
 import QRCode from "react-qr-code";
@@ -6,6 +6,7 @@ import { PageHeader, Card, CardHeader, Badge, Timeline, Button, EmptyState, Aler
 import { useAuth, ROLES } from "../../context/AuthContext";
 import { useAsync } from "../../hooks/useAsync";
 import { batchApi } from "../../services/batchApi";
+import { downloadQrFromContainer } from "../../utils/qrDownload";
 
 const eventLabels = {
   BATCH_CREATED: "Batch created",
@@ -30,6 +31,7 @@ function formatDate(value) {
 export default function BatchDetails() {
   const { id } = useParams();
   const { user } = useAuth();
+  const qrContainerRef = useRef(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [recalling, setRecalling] = useState(false);
   const [recallError, setRecallError] = useState("");
@@ -74,7 +76,7 @@ export default function BatchDetails() {
     ["Manufacturer", batch.manufacturer],
     ["Manufacturing date", formatDate(batch.manufacturingDate)],
     ["Expiry date", formatDate(batch.expiryDate)],
-    ["Quantity", batch.quantity.toLocaleString()],
+    ["Quantity", batch.quantity != null ? batch.quantity.toLocaleString() : "—"],
     ["Current owner", batch.currentOwner],
   ];
 
@@ -127,10 +129,14 @@ export default function BatchDetails() {
           <Card>
             <CardHeader title="QR code" />
             <div className="flex flex-col items-center gap-3">
-              <div className="p-3 border border-border rounded-md bg-white">
+              <div ref={qrContainerRef} className="p-3 border border-border rounded-md bg-white">
                 <QRCode value={batch.id} size={140} />
               </div>
-              <Button variant="secondary" size="sm" onClick={() => window.print()}>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => downloadQrFromContainer(qrContainerRef.current, `${batch.id}-qr.png`)}
+              >
                 Download QR
               </Button>
             </div>

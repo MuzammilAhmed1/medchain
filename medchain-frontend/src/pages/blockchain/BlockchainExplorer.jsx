@@ -7,10 +7,6 @@ import {
   RefreshCw,
   Hash,
   Clock,
-  Layers,
-  FileCheck,
-  ShieldCheck,
-  ArrowRight,
 } from "lucide-react";
 import { PageHeader, Card, CardHeader, CardBody } from "../../components/ui";
 import { blockchainApi } from "../../services/blockchainApi";
@@ -19,21 +15,35 @@ import { batchApi } from "../../services/batchApi";
 export default function BlockchainExplorer() {
   const [events, setEvents] = useState([]);
   const [batches, setBatches] = useState([]);
+  const [chainStatus, setChainStatus] = useState(null);
   const [selectedBatchId, setSelectedBatchId] = useState("");
   const [timelineData, setTimelineData] = useState(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [selectedTx, setSelectedTx] = useState(null);
 
+  const networkName =
+    chainStatus?.chainId === 80002
+      ? "Polygon Amoy Testnet"
+      : chainStatus?.chainId === 31337
+      ? "Hardhat Local Node"
+      : chainStatus?.chainId
+      ? `EVM Chain #${chainStatus.chainId}`
+      : "EVM Network";
+
+  const explorerTxBaseUrl = chainStatus?.chainId === 80002 ? "https://amoy.polygonscan.com/tx/" : null;
+
   const fetchExplorerData = async () => {
     setLoading(true);
     try {
-      const [eventsData, allBatches] = await Promise.all([
+      const [eventsData, allBatches, statusData] = await Promise.all([
         blockchainApi.getExplorerEvents(0, 50),
         batchApi.list(),
+        blockchainApi.getStatus().catch(() => null),
       ]);
       setEvents(eventsData.content || []);
       setBatches(allBatches || []);
+      setChainStatus(statusData);
       if (allBatches && allBatches.length > 0 && !selectedBatchId) {
         setSelectedBatchId(allBatches[0].id);
       }
@@ -65,9 +75,9 @@ export default function BlockchainExplorer() {
     const q = searchQuery.toLowerCase().trim();
     if (!q) return true;
     return (
-      e.txHash.toLowerCase().includes(q) ||
-      e.batchId.toLowerCase().includes(q) ||
-      e.eventType.toLowerCase().includes(q)
+      e.txHash?.toLowerCase().includes(q) ||
+      e.batchId?.toLowerCase().includes(q) ||
+      e.eventType?.toLowerCase().includes(q)
     );
   });
 
@@ -86,6 +96,33 @@ export default function BlockchainExplorer() {
           </button>
         }
       />
+
+      {chainStatus && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <Card className="p-4">
+            <span className="text-xs text-ink-muted block">Network</span>
+            <span className="text-small font-semibold text-ink">{networkName}</span>
+          </Card>
+          <Card className="p-4">
+            <span className="text-xs text-ink-muted block">Node Status</span>
+            <span className={`text-small font-semibold ${chainStatus.connected ? "text-emerald-600" : "text-danger"}`}>
+              {!chainStatus.enabled ? "Disabled" : chainStatus.connected ? `Connected (Block #${chainStatus.latestBlockNumber})` : "Offline / Unreachable"}
+            </span>
+          </Card>
+          <Card className="p-4">
+            <span className="text-xs text-ink-muted block">Relayer Balance</span>
+            <span className="text-small font-mono text-ink">
+              {chainStatus.relayerBalancePOL != null ? `${Number(chainStatus.relayerBalancePOL).toFixed(4)} POL` : "—"}
+            </span>
+          </Card>
+          <Card className="p-4">
+            <span className="text-xs text-ink-muted block">Contract Address</span>
+            <span className="text-xs font-mono text-ink truncate block" title={chainStatus.contractAddress}>
+              {chainStatus.contractAddress || "Not configured"}
+            </span>
+          </Card>
+        </div>
+      )}
 
       {/* Chain-of-Custody Visual Timeline */}
       <Card>
@@ -188,7 +225,7 @@ export default function BlockchainExplorer() {
       <Card>
         <CardHeader
           title="On-Chain Event Ledger"
-          description={`Verified smart contract events recorded by the backend relayer on Hardhat.`}
+          description={`Verified smart contract events recorded by the backend relayer on ${networkName}.`}
         />
         <div className="overflow-x-auto">
           <table className="w-full text-small text-left">
@@ -294,13 +331,25 @@ export default function BlockchainExplorer() {
 
               <div>
                 <span className="text-xs text-ink-muted block">Smart Contract Address</span>
-                <span className="font-mono text-xs text-ink bg-canvas p-1.5 rounded-xs border border-border block select-all">
-                  0x5FbDB2315678afecb367f032d93F642f64180aa3 (MedicineTraceability.sol)
+                <span className="font-mono text-xs text-ink bg-canvas p-1.5 rounded-xs border border-border block select-all break-all">
+                  {chainStatus?.contractAddress || "Not configured"} (MedicineTraceability.sol)
                 </span>
               </div>
             </div>
 
-            <div className="pt-3 border-t border-border text-right">
+            <div className="pt-3 border-t border-border flex items-center justify-between gap-2">
+              {explorerTxBaseUrl && selectedTx.txHash ? (
+                <a
+                  href={`${explorerTxBaseUrl}${selectedTx.txHash}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-small text-primary font-medium hover:underline"
+                >
+                  View on PolygonScan <ExternalLink size={14} />
+                </a>
+              ) : (
+                <span />
+              )}
               <button
                 onClick={() => setSelectedTx(null)}
                 className="px-4 py-1.5 bg-canvas border border-border rounded-xs text-small text-ink hover:bg-surface font-medium"

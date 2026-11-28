@@ -1,13 +1,15 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import QRCode from "react-qr-code";
 import { PageHeader, Card, CardHeader, Input, Button, Alert } from "../../components/ui";
 import { useAuth } from "../../context/AuthContext";
 import { batchApi } from "../../services/batchApi";
+import { downloadQrFromContainer } from "../../utils/qrDownload";
 
 export default function CreateBatch() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const qrContainerRef = useRef(null);
   const [form, setForm] = useState({
     medicineName: "",
     manufacturingDate: "",
@@ -25,6 +27,25 @@ export default function CreateBatch() {
     e.preventDefault();
     setFieldErrors({});
     setFormError("");
+
+    const errors = {};
+    if (!form.medicineName.trim()) errors.medicineName = "Medicine name is required.";
+    if (!form.manufacturingDate) errors.manufacturingDate = "Manufacturing date is required.";
+    if (!form.expiryDate) errors.expiryDate = "Expiry date is required.";
+    if (form.manufacturingDate && form.expiryDate && form.expiryDate <= form.manufacturingDate) {
+      errors.expiryDate = "Expiry date must be after manufacturing date.";
+    }
+    const qty = Number(form.quantity);
+    if (!Number.isInteger(qty) || qty < 1) {
+      errors.quantity = "Quantity must be a positive whole number.";
+    }
+
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      setFormError("Please fix the highlighted fields.");
+      return;
+    }
+
     setSubmitting(true);
 
     try {
@@ -68,12 +89,15 @@ export default function CreateBatch() {
         <Card>
           <CardHeader title="QR code" subtitle="Print or attach this to the physical packaging" />
           <div className="flex flex-col items-center gap-4 py-2">
-            <div className="p-4 border border-border rounded-md bg-white">
+            <div ref={qrContainerRef} className="p-4 border border-border rounded-md bg-white">
               <QRCode value={created.id} size={160} />
             </div>
             <p className="font-mono text-small text-ink-muted">{created.id}</p>
             <div className="flex gap-3">
-              <Button variant="secondary" onClick={() => window.print()}>
+              <Button
+                variant="secondary"
+                onClick={() => downloadQrFromContainer(qrContainerRef.current, `${created.id}-qr.png`)}
+              >
                 Download QR
               </Button>
               <Button onClick={() => navigate(`/app/batches/${created.id}`)}>View batch details</Button>

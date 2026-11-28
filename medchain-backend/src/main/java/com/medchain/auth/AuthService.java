@@ -5,6 +5,7 @@ import com.medchain.auth.dto.LoginRequest;
 import com.medchain.auth.dto.RegisterRequest;
 import com.medchain.auth.dto.UserResponse;
 import com.medchain.common.exception.BadRequestException;
+import com.medchain.common.exception.ForbiddenActionException;
 import com.medchain.org.Organization;
 import com.medchain.org.OrganizationRepository;
 import com.medchain.org.OrgType;
@@ -27,36 +28,43 @@ public class AuthService {
 
     @Transactional
     public AuthResponse register(RegisterRequest request) {
-        if (userRepository.existsByEmail(request.email())) {
+        String normalizedEmail = request.email().trim().toLowerCase();
+        String trimmedName = request.name().trim();
+        String trimmedOrgName = request.organizationName().trim();
+
+        if (userRepository.existsByEmail(normalizedEmail)) {
             throw new BadRequestException("An account with this email already exists.");
         }
 
         Role role = request.effectiveRole();
-        OrgType inferredOrgType = switch (role) {
+        if (role == Role.ADMIN) {
+            throw new ForbiddenActionException("Administrator accounts cannot be created via public registration.");
+        }
+
+        OrgType targetOrgType = switch (role) {
             case ADMIN -> OrgType.ADMIN;
             case MANUFACTURER -> OrgType.MANUFACTURER;
             case DISTRIBUTOR -> OrgType.DISTRIBUTOR;
             case PHARMACY -> OrgType.PHARMACY;
         };
 
-        OrgType targetOrgType = request.organizationType() != null ? request.organizationType() : inferredOrgType;
+        if (request.organizationType() != null && request.organizationType() != targetOrgType) {
+            throw new BadRequestException("Organization type must match the selected account role.");
+        }
 
-        Organization organization = organizationRepository.findByName(request.organizationName())
-                .map(existingOrg -> {
-                    if (existingOrg.getType() != targetOrgType && role != Role.ADMIN) {
-                        existingOrg.setType(targetOrgType);
-                        return organizationRepository.save(existingOrg);
-                    }
-                    return existingOrg;
-                })
-                .orElseGet(() -> organizationRepository.save(Organization.builder()
-                        .name(request.organizationName())
-                        .type(targetOrgType)
-                        .build()));
+        if (organizationRepository.findByName(trimmedOrgName).isPresent()) {
+            throw new BadRequestException(
+                    "An organization named '" + trimmedOrgName + "' is already registered. Please choose a distinct organization name.");
+        }
+
+        Organization organization = organizationRepository.save(Organization.builder()
+                .name(trimmedOrgName)
+                .type(targetOrgType)
+                .build());
 
         User user = userRepository.save(User.builder()
-                .name(request.name())
-                .email(request.email())
+                .name(trimmedName)
+                .email(normalizedEmail)
                 .passwordHash(passwordEncoder.encode(request.password()))
                 .role(role)
                 .organization(organization)
@@ -67,10 +75,11 @@ public class AuthService {
     }
 
     public AuthResponse login(LoginRequest request) {
+        String normalizedEmail = request.email().trim().toLowerCase();
         authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(request.email(), request.password()));
+                new UsernamePasswordAuthenticationToken(normalizedEmail, request.password()));
 
-        User user = userRepository.findByEmail(request.email())
+        User user = userRepository.findByEmail(normalizedEmail)
                 .orElseThrow(() -> new BadRequestException("Invalid email or password."));
 
         String token = jwtService.generateToken(user);

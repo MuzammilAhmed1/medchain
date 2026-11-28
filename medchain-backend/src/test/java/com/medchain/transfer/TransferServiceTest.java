@@ -298,5 +298,37 @@ class TransferServiceTest {
                 .isInstanceOf(ForbiddenActionException.class)
                 .hasMessageContaining("Only the intended recipient");
     }
+
+    @Test
+    void initiateRejectsExpiredBatch() {
+        batch.setExpiryDate(LocalDate.now().minusDays(1));
+        when(batchService.getBatchOrThrow("MC-2026-00001")).thenReturn(batch);
+
+        assertThatThrownBy(() -> transferService.initiate(
+                new InitiateTransferRequest("MC-2026-00001", "LogiMed Express"),
+                mfgUser
+        ))
+                .isInstanceOf(BadRequestException.class)
+                .hasMessageContaining("expired");
+    }
+
+    @Test
+    void getByIdRejectsUnrelatedOrganization() {
+        UUID transferId = UUID.randomUUID();
+        Transfer transfer = Transfer.builder()
+                .id(transferId)
+                .shipmentNumber("MC-SHIP-2026-0001")
+                .batch(batch)
+                .fromOrg(manufacturer)
+                .toOrg(distributor)
+                .status(TransferStatus.IN_TRANSIT)
+                .build();
+
+        when(transferRepository.findById(transferId)).thenReturn(Optional.of(transfer));
+
+        assertThatThrownBy(() -> transferService.getById(transferId.toString(), pharmUser))
+                .isInstanceOf(ForbiddenActionException.class)
+                .hasMessageContaining("not authorized");
+    }
 }
 

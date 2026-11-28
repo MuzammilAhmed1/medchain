@@ -182,3 +182,97 @@ def test_assistant_query():
     data = res.json()
     assert "MC-2026-00005" in data["answerMarkdown"]
     assert "MC-2026-00005" in data["referencedBatchIds"]
+
+
+def test_assistant_batch_without_active_shipment_does_not_leak_other_transfer():
+    payload = {
+        "query": "Where is shipment for MC-2026-00008?",
+        "userRole": "MANUFACTURER",
+        "organizationName": "Apex Pharma",
+        "batches": [
+            {
+                "id": "MC-2026-00008",
+                "medicineName": "Insulin Glargine",
+                "quantity": 500,
+                "status": "CREATED",
+                "currentOwner": "Apex Pharma"
+            },
+            {
+                "id": "MC-2026-00001",
+                "medicineName": "Paracetamol",
+                "quantity": 1000,
+                "status": "IN_TRANSIT",
+                "currentOwner": "Apex Pharma"
+            }
+        ],
+        "alerts": [],
+        "transfers": [
+            {
+                "id": "t-1",
+                "shipmentNumber": "MC-SHIP-2026-0001",
+                "batchId": "MC-2026-00001",
+                "status": "IN_TRANSIT",
+                "fromOrg": "Apex Pharma",
+                "toOrg": "LogiMed Express"
+            }
+        ],
+        "anomalies": []
+    }
+    res = client.post("/ai/assistant/query", json=payload)
+    assert res.status_code == 200
+    data = res.json()
+    assert "MC-2026-00008" in data["answerMarkdown"]
+    assert "No Active Transit" in data["answerMarkdown"]
+    assert "MC-SHIP-2026-0001" not in data["answerMarkdown"]
+    assert data["referencedBatchIds"] == ["MC-2026-00008"]
+
+
+def test_assistant_specific_batch_supports_string_owner():
+    payload = {
+        "query": "Status of MC-2026-00009",
+        "userRole": "DISTRIBUTOR",
+        "organizationName": "LogiMed Express",
+        "batches": [
+            {
+                "id": "MC-2026-00009",
+                "medicineName": "Amoxicillin 500mg",
+                "quantity": 300,
+                "status": "RECEIVED",
+                "riskScore": 12,
+                "riskLevel": "LOW",
+                "expiryDate": "2027-06-01",
+                "currentOwner": "LogiMed Express"
+            }
+        ],
+        "alerts": [],
+        "transfers": [],
+        "anomalies": []
+    }
+    res = client.post("/ai/assistant/query", json=payload)
+    assert res.status_code == 200
+    data = res.json()
+    assert "LogiMed Express" in data["answerMarkdown"]
+    assert "MC-2026-00009" in data["referencedBatchIds"]
+
+
+def test_expiry_rejects_negative_quantity_and_handles_zero_stock():
+    now = datetime.now(timezone.utc)
+    invalid_res = client.post("/ai/expiry/predict", json={
+        "batchId": "MC-BAD",
+        "currentQuantity": -5,
+        "manufacturingDate": now.isoformat(),
+        "expiryDate": (now + timedelta(days=90)).isoformat(),
+    })
+    assert invalid_res.status_code == 422
+
+    zero_res = client.post("/ai/expiry/predict", json={
+        "batchId": "MC-ZERO",
+        "currentQuantity": 0,
+        "manufacturingDate": (now - timedelta(days=10)).isoformat(),
+        "expiryDate": (now + timedelta(days=120)).isoformat(),
+        "totalUnitsMoved": 0,
+        "daysInCirculation": 0,
+    })
+    assert zero_res.status_code == 200
+    assert zero_res.json()["estimatedRemainingQuantity"] == 0
+

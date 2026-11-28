@@ -4,7 +4,6 @@ import {
   Package,
   QrCode,
   Repeat,
-  Sparkles,
   User,
   ShieldCheck,
   LogOut,

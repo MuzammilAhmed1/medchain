@@ -6,9 +6,11 @@ import com.medchain.ai.dto.AiFraudResponse;
 import com.medchain.anomaly.dto.AnomalyResponse;
 import com.medchain.audit.AuditEventRepository;
 import com.medchain.audit.AuditEventType;
+import com.medchain.auth.Role;
 import com.medchain.auth.User;
 import com.medchain.batch.BatchRepository;
 import com.medchain.batch.MedicineBatch;
+import com.medchain.common.exception.ForbiddenActionException;
 import com.medchain.common.exception.ResourceNotFoundException;
 import com.medchain.events.SseService;
 import com.medchain.notification.Notification;
@@ -42,8 +44,14 @@ public class AnomalyService {
 
     @Transactional
     public AnomalyEvent analyzeBatchAnomalies(String batchId) {
+        return analyzeBatchAnomalies(batchId, null);
+    }
+
+    @Transactional
+    public AnomalyEvent analyzeBatchAnomalies(String batchId, User user) {
         MedicineBatch batch = batchRepository.findById(batchId)
                 .orElseThrow(() -> new ResourceNotFoundException("MedicineBatch", "id", batchId));
+        ensureBatchAccess(batch, user);
 
         List<Transfer> transfers = transferRepository.findAllByBatchOrderByInitiatedAtAsc(batch);
         int hopCount = transfers.size();
@@ -119,10 +127,11 @@ public class AnomalyService {
             confidence = aiRes.getConfidence();
             modelVersion = aiRes.getModelVersion();
             hasSufficientData = aiRes.isHasSufficientData();
-            reason = aiRes.getExplanation();
+            reason = aiRes.getExplanation() != null ? aiRes.getExplanation() : reason;
 
-            if (!aiRes.getDetectedReasons().isEmpty()) {
-                reason = String.join("; ", aiRes.getDetectedReasons()) + ". " + aiRes.getExplanation();
+            if (aiRes.getDetectedReasons() != null && !aiRes.getDetectedReasons().isEmpty()) {
+                reason = String.join("; ", aiRes.getDetectedReasons())
+                        + (aiRes.getExplanation() != null ? ". " + aiRes.getExplanation() : "");
             }
 
             if (aiRes.getContributingFactors() != null) {
@@ -160,7 +169,7 @@ public class AnomalyService {
         AnomalyEvent saved = anomalyRepository.save(event);
 
         if (score >= 50 || severity == AnomalyEvent.AnomalySeverity.HIGH || severity == AnomalyEvent.AnomalySeverity.CRITICAL) {
-            sseService.broadcast("ANOMALY_DETECTED", event);
+            sseService.broadcast("ANOMALY_DETECTED", AnomalyResponse.from(saved));
 
             notificationService.notify(
                     "Supply-Chain Anomaly: " + batch.getId(),
@@ -179,14 +188,46 @@ public class AnomalyService {
 
     @Transactional(readOnly = true)
     public Page<AnomalyResponse> getAnomalies(User user, Pageable pageable) {
+        if (user != null && user.getRole() != Role.ADMIN) {
+            if (user.getOrganization() == null) {
+                return Page.empty(pageable);
+            }
+            return anomalyRepository.findByOrganizationIdOrderByCreatedAtDesc(
+                    user.getOrganization().getId(), pageable).map(AnomalyResponse::from);
+        }
         return anomalyRepository.findAllByOrderByCreatedAtDesc(pageable)
                 .map(AnomalyResponse::from);
     }
 
     @Transactional(readOnly = true)
     public List<AnomalyResponse> getAnomaliesForBatch(String batchId) {
+        return getAnomaliesForBatch(batchId, null);
+    }
+
+    @Transactional(readOnly = true)
+    public List<AnomalyResponse> getAnomaliesForBatch(String batchId, User user) {
+        MedicineBatch batch = batchRepository.findById(batchId)
+                .orElseThrow(() -> new ResourceNotFoundException("MedicineBatch", "id", batchId));
+        ensureBatchAccess(batch, user);
         return anomalyRepository.findByBatchIdOrderByCreatedAtDesc(batchId).stream()
                 .map(AnomalyResponse::from)
                 .collect(Collectors.toList());
+    }
+
+    private void ensureBatchAccess(MedicineBatch batch, User user) {
+        if (user == null || user.getRole() == Role.ADMIN) {
+            return;
+        }
+        if (user.getOrganization() == null) {
+            throw new ForbiddenActionException("You are not authorized to access anomaly data for this batch.");
+        }
+        UUID orgId = user.getOrganization().getId();
+        boolean authorized = batch.getManufacturer().getId().equals(orgId)
+                || batch.getCurrentOwner().getId().equals(orgId)
+                || transferRepository.findAllByBatchOrderByInitiatedAtAsc(batch).stream()
+                        .anyMatch(t -> t.getFromOrg().getId().equals(orgId) || t.getToOrg().getId().equals(orgId));
+        if (!authorized) {
+            throw new ForbiddenActionException("You are not authorized to access anomaly data for batch " + batch.getId());
+        }
     }
 }

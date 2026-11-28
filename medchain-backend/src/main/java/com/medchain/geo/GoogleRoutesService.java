@@ -127,8 +127,10 @@ public class GoogleRoutesService {
 
             Instant eta = Instant.now().plusSeconds((long) durationSeconds);
 
-            log.info("OSRM real road route computed: distance={:.1f}km, duration={:.1f}h, polyline points={}",
-                    distanceMeters / 1000.0, durationSeconds / 3600.0, encodedPolyline.length());
+            log.info("OSRM real road route computed: distance={}km, duration={}h, polyline points={}",
+                    String.format("%.1f", distanceMeters / 1000.0),
+                    String.format("%.1f", durationSeconds / 3600.0),
+                    encodedPolyline.length());
 
             return new RouteResponse(
                     (long) distanceMeters,

@@ -1,17 +1,13 @@
 import { useEffect, useState } from "react";
 import {
   ShieldAlert,
-  AlertTriangle,
   RefreshCw,
-  Search,
-  Filter,
-  Layers,
   ChevronDown,
   ChevronUp,
   Cpu,
   Info,
 } from "lucide-react";
-import { PageHeader, Card, CardHeader, CardBody } from "../../components/ui";
+import { PageHeader, Card, CardBody } from "../../components/ui";
 import { anomalyApi } from "../../services/anomalyApi";
 import { batchApi } from "../../services/batchApi";
 import { useEventSource } from "../../hooks/useEventSource";
@@ -58,7 +54,8 @@ export default function AnomalyCenter() {
   useEventSource({
     ANOMALY_DETECTED: (newAnomaly) => {
       setAnomalies((prev) => [newAnomaly, ...prev]);
-      setNotificationMsg(`🚨 New anomaly flagged: ${newAnomaly.anomalyType} on ${newAnomaly.batch?.id || "batch"}`);
+      const bId = newAnomaly.batchId || newAnomaly.batch?.id || "batch";
+      setNotificationMsg(`🚨 New anomaly flagged: ${newAnomaly.anomalyType} on ${bId}`);
     },
   });
 

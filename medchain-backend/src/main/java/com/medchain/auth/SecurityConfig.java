@@ -80,11 +80,10 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/register", "/api/auth/login").permitAll()
                         .requestMatchers("/api/verify", "/api/verify/**").permitAll()
-                        .requestMatchers("/api/organizations", "/api/organizations/**").permitAll()
                         .requestMatchers("/api/tracking/location").permitAll()
                         .requestMatchers("/api/tracking/driver/**").permitAll()
                         .requestMatchers("/api/v1/events/stream").permitAll()
-                        .requestMatchers("/api/v1/blockchain/**").permitAll()
+                        .requestMatchers(org.springframework.http.HttpMethod.GET, "/api/v1/blockchain/**").permitAll()
                         .requestMatchers("/actuator/health").permitAll()
                         .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated()
