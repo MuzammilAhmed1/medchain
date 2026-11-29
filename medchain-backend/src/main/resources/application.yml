@@ -43,7 +43,7 @@ medchain:
 
   jwt:
     secret: ${MEDCHAIN_JWT_SECRET:dev-only-secret-key-please-override-me-1234567890}
-    expiration-minutes: 720
+    expiration-minutes: ${MEDCHAIN_JWT_EXPIRATION_MINUTES:10080}
 
   ai-service:
     base-url: ${MEDCHAIN_AI_SERVICE_URL:https://medchain-ai-service.onrender.com}

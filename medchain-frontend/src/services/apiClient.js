@@ -31,11 +31,33 @@ export class ApiError extends Error {
   }
 }
 
+function isJwtExpired(token) {
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 3) return false;
+    const payload = JSON.parse(atob(parts[1].replace(/-/g, "+").replace(/_/g, "/")));
+    return typeof payload.exp === "number" && payload.exp * 1000 <= Date.now();
+  } catch {
+    return false;
+  }
+}
+
 async function request(path, { method = "GET", body, auth = true } = {}) {
   const headers = { "Content-Type": "application/json" };
+  let sentToken = null;
   if (auth) {
     const token = getToken();
-    if (token) headers.Authorization = `Bearer ${token}`;
+    if (token) {
+      if (isJwtExpired(token)) {
+        setToken(null);
+        if (typeof window !== "undefined") {
+          window.dispatchEvent(new Event("medchain:unauthorized"));
+        }
+        throw new ApiError("Session expired. Please log in again.", 401, []);
+      }
+      sentToken = token;
+      headers.Authorization = `Bearer ${token}`;
+    }
   }
 
   let response;
@@ -69,6 +91,12 @@ async function request(path, { method = "GET", body, auth = true } = {}) {
   const payload = isJson ? await response.json().catch(() => null) : null;
 
   if (!response.ok) {
+    if (auth && sentToken && (response.status === 401 || (response.status === 403 && isJwtExpired(sentToken)))) {
+      setToken(null);
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("medchain:unauthorized"));
+      }
+    }
     const message = payload?.message || `Request failed (${response.status})`;
     throw new ApiError(message, response.status, payload?.details);
   }

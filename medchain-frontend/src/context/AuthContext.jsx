@@ -18,6 +18,15 @@ export function AuthProvider({ children }) {
   const [initializing, setInitializing] = useState(true);
 
   useEffect(() => {
+    const onUnauthorized = () => {
+      setToken(null);
+      setUser(null);
+    };
+    window.addEventListener("medchain:unauthorized", onUnauthorized);
+    return () => window.removeEventListener("medchain:unauthorized", onUnauthorized);
+  }, []);
+
+  useEffect(() => {
     const token = getToken();
     if (!token) {
       setInitializing(false);
