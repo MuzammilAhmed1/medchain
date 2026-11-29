@@ -12,7 +12,7 @@
   h2 { @apply text-h2 text-ink; }
   h3 { @apply text-h3 text-ink; }
   :focus-visible {
-    outline: 2px solid #1B4B66;
+    outline: 2px solid #16A6B6;
     outline-offset: 2px;
   }
 }

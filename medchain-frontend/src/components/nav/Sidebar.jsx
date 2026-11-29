@@ -39,9 +39,9 @@ export default function Sidebar({ onNavigate }) {
   const visible = items.filter((item) => !item.roles || item.roles.includes(user?.role));
 
   return (
-    <aside className="w-60 shrink-0 bg-surface border-r border-border flex flex-col h-full">
-      <div className="h-16 flex items-center px-6 border-b border-border">
-        <span className="text-h3 text-ink font-bold">MedChain</span>
+    <aside className="w-60 shrink-0 bg-[#071A3D] border-r border-[#73D9C2]/20 flex flex-col h-full text-[#E5FFF5]">
+      <div className="h-16 flex items-center px-6 border-b border-[#73D9C2]/20">
+        <span className="text-h3 text-[#E5FFF5] font-bold">MedChain</span>
       </div>
 
       <nav className="flex-1 py-4">
@@ -53,25 +53,29 @@ export default function Sidebar({ onNavigate }) {
             className={({ isActive }) =>
               `flex items-center gap-3 px-6 py-2.5 text-body border-l-2 transition-colors ${
                 isActive
-                  ? "border-primary text-primary bg-primary-tint font-medium"
-                  : "border-transparent text-ink-muted hover:text-ink hover:bg-canvas"
+                  ? "border-[#73D9C2] text-[#E5FFF5] bg-[#174EA6]/45 font-medium"
+                  : "border-transparent text-[#9CC2D9] hover:text-[#E5FFF5] hover:bg-[#73D9C2]/10"
               }`
             }
           >
-            <Icon size={18} />
-            {label}
+            {({ isActive }) => (
+              <>
+                <Icon size={18} className={isActive ? "text-[#73D9C2]" : ""} />
+                {label}
+              </>
+            )}
           </NavLink>
         ))}
       </nav>
 
-      <div className="border-t border-border p-4">
+      <div className="border-t border-[#73D9C2]/20 p-4">
         <div className="px-2 mb-3">
-          <p className="text-body text-ink font-medium truncate">{user?.name}</p>
-          <p className="text-small text-ink-muted truncate">{user?.organization}</p>
+          <p className="text-body text-[#E5FFF5] font-medium truncate">{user?.name}</p>
+          <p className="text-small text-[#9CC2D9] truncate">{user?.organization}</p>
         </div>
         <button
           onClick={logout}
-          className="flex items-center gap-2 px-2 py-1.5 text-small text-ink-muted hover:text-danger w-full rounded-xs"
+          className="flex items-center gap-2 px-2 py-1.5 text-small text-[#9CC2D9] hover:text-red-400 w-full rounded-xs"
         >
           <LogOut size={16} /> Log out
         </button>
